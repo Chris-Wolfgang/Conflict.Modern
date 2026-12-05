@@ -18,9 +18,7 @@ A turn based modern warfare game
 
 ## Installation
 
-```bash
-dotnet add package Wolfgang.Conflict
-```
+Conflict.Modern is a game, not a library: there is no NuGet package. Build it from source; see the [repository README](https://github.com/Chris-Wolfgang/Conflict.Modern#readme).
 
 ## Documentation Sections
 

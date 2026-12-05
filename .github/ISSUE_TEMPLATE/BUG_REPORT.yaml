@@ -54,9 +54,9 @@ body:
   - type: input
     id: package-version
     attributes:
-      label: "Package version"
-      description: "The NuGet package version (or commit) that shows the problem."
-      placeholder: "e.g. 1.4.2"
+      label: "Version or commit"
+      description: "The release tag or commit SHA that shows the problem."
+      placeholder: "e.g. v0.1.0 or 9136cde"
     validations:
       required: false
 

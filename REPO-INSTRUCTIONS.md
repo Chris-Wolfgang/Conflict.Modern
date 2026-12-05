@@ -210,7 +210,7 @@ If you want to publish your DocFX documentation to GitHub Pages automatically wh
    - **Prompt if you want to set up GitHub Pages** for documentation
    - **Auto-detect repository information** (name, description, URLs)
    - **Prompt for project details** needed for DocFX configuration
-   - **Replace placeholders** in DocFX files (Wolfgang.Conflict, https://Chris-Wolfgang.github.io/Conflict/, etc.)
+   - **Replace placeholders** in DocFX files (Wolfgang.Conflict, https://chris-wolfgang.github.io/Conflict.Modern/, etc.)
    - Create a `gh-pages` branch if it doesn't exist
    - Configure GitHub Pages to serve from the `gh-pages` branch
    - Verify that the DocFX workflow is reachable via `workflow_call` from `release.yaml`

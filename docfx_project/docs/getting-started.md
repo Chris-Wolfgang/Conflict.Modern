@@ -40,7 +40,7 @@ using Wolfgang.Conflict;
 
 - Explore the [API Reference](../api/index.md) for detailed documentation
 - Read the [Introduction](introduction.md) to learn more about Wolfgang.Conflict
-- Check out example projects in the [GitHub repository](https://github.com/Chris-Wolfgang/Conflict)
+- Check out example projects in the [GitHub repository](https://github.com/Chris-Wolfgang/Conflict.Modern)
 
 ## Common Issues
 
@@ -48,6 +48,6 @@ using Wolfgang.Conflict;
 
 ## Additional Resources
 
-- [GitHub Repository](https://github.com/Chris-Wolfgang/Conflict)
-- [Contributing Guidelines](https://github.com/Chris-Wolfgang/Conflict/blob/main/CONTRIBUTING.md)
-- [Report an Issue](https://github.com/Chris-Wolfgang/Conflict/issues)
+- [GitHub Repository](https://github.com/Chris-Wolfgang/Conflict.Modern)
+- [Contributing Guidelines](https://github.com/Chris-Wolfgang/Conflict.Modern/blob/main/CONTRIBUTING.md)
+- [Report an Issue](https://github.com/Chris-Wolfgang/Conflict.Modern/issues)

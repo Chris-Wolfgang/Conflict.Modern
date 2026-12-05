@@ -4,7 +4,7 @@ A turn based modern warfare game
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-Multi--Targeted-purple.svg)](https://dotnet.microsoft.com/)
-[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Chris-Wolfgang/Conflict)
+[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Chris-Wolfgang/Conflict.Modern)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Chris-Wolfgang/Conflict.Modern/badge)](https://scorecard.dev/viewer/?uri=github.com/Chris-Wolfgang/Conflict.Modern)
 
 ---
@@ -27,8 +27,8 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ## 📚 Documentation
 
-- **GitHub Repository:** [https://github.com/Chris-Wolfgang/Conflict](https://github.com/Chris-Wolfgang/Conflict)
-- **API Documentation:** https://Chris-Wolfgang.github.io/Conflict/
+- **GitHub Repository:** [https://github.com/Chris-Wolfgang/Conflict.Modern](https://github.com/Chris-Wolfgang/Conflict.Modern)
+- **API Documentation:** https://chris-wolfgang.github.io/Conflict.Modern/
 - **Formatting Guide:** [README-FORMATTING.md](README-FORMATTING.md)
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
@@ -101,8 +101,8 @@ This library uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enfor
 
 ```bash
 # Clone the repository
-git clone https://github.com/Chris-Wolfgang/Conflict.git
-cd Conflict
+git clone https://github.com/Chris-Wolfgang/Conflict.Modern.git
+cd Conflict.Modern
 
 # Restore dependencies
 dotnet restore

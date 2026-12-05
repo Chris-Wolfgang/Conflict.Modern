@@ -104,7 +104,7 @@ public class CombatResolverProbabilityBandTests
         var hits = 0;
         for (var seed = 0; seed < Trials; seed++)
         {
-            var result = CombatResolver.Resolve(attempt, new Random(seed));
+            var result = CombatResolver.Resolve(attempt, new Random(seed)); // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
             if (result.DidHit)
             {
                 hits++;

@@ -10,7 +10,7 @@ public class CombatResolverResolveTests
     {
         var attempt = CombatTestFixture.Attempt(CombatTestFixture.SmallArms());
 
-        var result = CombatResolver.Resolve(attempt, new Random(1));
+        var result = CombatResolver.Resolve(attempt, new Random(1)); // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
 
         Assert.Equal(1, result.RngStepsConsumed);
     }
@@ -22,7 +22,7 @@ public class CombatResolverResolveTests
         var attempt = CombatTestFixture.Attempt(CombatTestFixture.SmallArms());
 
         var estimate = CombatResolver.EstimateHitChance(attempt);
-        var result = CombatResolver.Resolve(attempt, new Random(1));
+        var result = CombatResolver.Resolve(attempt, new Random(1)); // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
 
         Assert.Equal(estimate, result.HitChancePercent);
     }
@@ -33,7 +33,7 @@ public class CombatResolverResolveTests
     {
         var attempt = CombatTestFixture.Attempt(CombatTestFixture.SmallArms());
 
-        var result = CombatResolver.Resolve(attempt, new Random(12345));
+        var result = CombatResolver.Resolve(attempt, new Random(12345)); // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
 
         Assert.InRange(result.HitRoll, 1, 100);
     }
@@ -44,7 +44,7 @@ public class CombatResolverResolveTests
     {
         var attempt = CombatTestFixture.Attempt(CombatTestFixture.SmallArms());
 
-        var result = CombatResolver.Resolve(attempt, new Random(1));
+        var result = CombatResolver.Resolve(attempt, new Random(1)); // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
 
         Assert.Equal(result.HitRoll <= result.HitChancePercent, result.DidHit);
     }
@@ -140,7 +140,7 @@ public class CombatResolverResolveTests
 
         Assert.Throws<InvalidOperationException>
         (
-            () => CombatResolver.Resolve(attempt, new Random(1))
+            () => CombatResolver.Resolve(attempt, new Random(1)) // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
         );
     }
 
@@ -152,7 +152,7 @@ public class CombatResolverResolveTests
 
         Assert.Throws<InvalidOperationException>
         (
-            () => CombatResolver.Resolve(attempt, new Random(1))
+            () => CombatResolver.Resolve(attempt, new Random(1)) // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
         );
     }
 
@@ -162,7 +162,7 @@ public class CombatResolverResolveTests
     {
         Assert.Throws<ArgumentNullException>
         (
-            () => CombatResolver.Resolve(null!, new Random(1))
+            () => CombatResolver.Resolve(null!, new Random(1)) // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
         );
     }
 
@@ -193,7 +193,7 @@ public class CombatResolverResolveTests
             distance: 4
         );
 
-        var result = CombatResolver.Resolve(attempt, new Random(1));
+        var result = CombatResolver.Resolve(attempt, new Random(1)); // DevSkim: ignore DS148264 - seeded RNG makes the combat roll reproducible; not used for security
 
         Assert.Equal(1, result.RngStepsConsumed);
     }

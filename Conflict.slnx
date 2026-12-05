@@ -41,6 +41,7 @@
     <File Path=".github/workflows/stryker.yaml" />
   </Folder>
   <Folder Name="/.root/docs/">
+    <File Path="docs/DOCFX-VERSION-PICKER.md" />
     <File Path="docs/README-FORMATTING.md" />
     <File Path="docs/RELEASE-WORKFLOW-SETUP.md" />
     <File Path="docs/REPRODUCIBLE-BUILD.md" />

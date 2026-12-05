@@ -2,178 +2,62 @@
 
 ## Repository Summary
 
-This is a **repository template** for creating new .NET repositories. It provides a standardized structure with comprehensive GitHub integration, CI/CD workflows, and development tooling. The template supports multi-TFM .NET projects using C# and follows Microsoft's recommended project organization patterns.
+Conflict.Modern is a turn-based modern warfare game written in C#. It is an application, not a NuGet library: nothing is packed or published to NuGet.
 
-**Repository Type**: Template (not a working project)
-**Target Platforms**: .NET Framework 4.6.2–4.8.1, .NET Core 3.1, .NET 5.0–10.0
-**Primary Language**: C#
-**Size**: Small template (~15 configuration files, empty project folders)  
+- **Target framework**: `net10.0` only
+- **Primary language**: C#
+- **Active development**: the `initial-dev` branch. `main` carries the repository infrastructure (workflows, scripts, docs) and does not have the game code yet.
 
-## Build and Validation Instructions
+## Projects (on `initial-dev`)
 
-### Prerequisites
-- .NET SDK (8.0+ recommended; CI tests against .NET 5.0–10.0 and .NET Framework 4.6.2–4.8.1)
-- ReportGenerator tool (installed via `dotnet tool install -g dotnet-reportgenerator-globaltool`)
-- DevSkim CLI (installed via `dotnet tool install --global Microsoft.CST.DevSkim.CLI`)
-
-### Build Process (For Repositories Created from This Template)
-**IMPORTANT**: This template has no buildable projects. These commands apply to repositories created FROM this template.
-
-1. **Restore Dependencies** (always run first):
-   ```powershell
-   dotnet restore
-   ```
-
-2. **Build Solution**:
-   ```powershell
-   dotnet build --no-restore --configuration Release
-   ```
-
-3. **Run Tests with Coverage**:
-   ```powershell
-   # Find and test all test projects
-   Get-ChildItem -Path ./tests -Filter '*Test*.csproj' -Recurse | ForEach-Object {
-     dotnet test $_.FullName --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory "./TestResults"
-   }
-   ```
-
-4. **Generate Coverage Reports**:
-   ```powershell
-   reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:"CoverageReport" -reporttypes:"Html;TextSummary;MarkdownSummaryGithub;CsvSummary"
-   ```
-
-5. **Security Scanning**:
-   ```powershell
-   devskim analyze --source-code . -f text --output-file devskim-results.txt -E
-   ```
-
-### Critical Build Requirements
-- **Code Coverage**: Minimum 95% line coverage for production code (src/) and 100% for test assemblies (tests/)
-- **Security Scanning**: DevSkim must pass with no errors
-- **Build Configuration**: Always use Release configuration for CI
-- **Test Pattern**: Test projects must match `*Test*.csproj` pattern in `/tests` folder
-
-### Common Issues and Workarounds
-- **Timeout Issues**: Coverage and security scans can take 5-10 minutes for larger projects
-- **Coverage Threshold Failures**: If below the threshold (95% src/, 100% tests/), the build will fail - this is by design
-- **Missing Test Projects**: The workflow expects at least one test project in `/tests` folder
-- **DevSkim False Positives**: Review `devskim-results.txt` for any security findings
-
-## Project Layout and Architecture
-
-### Standard Directory Structure
 ```
 root/
-├── MySolution.sln              # Solution file (create in root)
-├── src/                        # Application projects
-│   ├── MyApp/
-│   │   └── MyApp.csproj
-│   └── MyLib/
-│       └── MyLib.csproj
-├── tests/                      # Test projects (required)
-│   ├── MyApp.Tests/
-│   │   └── MyApp.Tests.csproj
-│   └── MyLib.Tests/
-│       └── MyLib.Tests.csproj
-├── benchmarks/                 # Performance benchmarks (optional)
-│   └── MyApp.Benchmarks/
-│       └── MyApp.Benchmarks.csproj
-├── examples/                   # Example projects (optional)
-├── docs/                       # Documentation
-└── .github/                    # GitHub configuration
+├── Conflict.Modern.slnx                          # Solution
+├── src/
+│   └── Wolfgang.Conflict.Core/                   # Game rules: hex map, units, combat, commands, engine
+└── tests/
+    └── Wolfgang.Conflict.Core.Tests.Unit/        # xUnit tests for Wolfgang.Conflict.Core
 ```
 
-### Key Configuration Files
-- **`.editorconfig`**: Code style rules (C# file-scoped namespaces, var preferences, analyzer severity)
-- **`.gitignore`**: Comprehensive .NET gitignore (Visual Studio, build artifacts, packages)
-- **`REPO-INSTRUCTIONS.md`**: Template setup instructions (delete after setup)
-- **`CONTRIBUTING.md`**: Contribution guidelines
-- **`CODE_OF_CONDUCT.md`**: Standard Contributor Covenant v2.0
+## Build and Validation
 
-### GitHub Integration
-- **Workflows**: `.github/workflows/pr.yaml` - Comprehensive CI/CD pipeline
-- **Issue Templates**: Bug reports (YAML) and feature requests (Markdown)
-- **PR Template**: Structured pull request template with checklists
-- **CODEOWNERS**: Default owner `@Chris-Wolfgang`, update usernames as needed
-- **Dependabot**: Configured for NuGet packages in all project directories
+### Prerequisites
+- The .NET SDK pinned in `global.json`
+- Local tools pinned in `.config/dotnet-tools.json` (ReportGenerator, DevSkim, Stryker, DocFX, InspectCode and others). Restore them with:
+  ```powershell
+  dotnet tool restore
+  ```
+  Do not install them globally with `dotnet tool install -g`.
 
-### Continuous Integration Pipeline (`.github/workflows/pr.yaml`)
-The workflow runs on pull requests to `main` branch and includes:
+### Local gate
+`scripts/build-pr.ps1` runs the build, the tests and the coverage gate locally. Run it before pushing:
+```powershell
+pwsh ./scripts/build-pr.ps1
+```
 
-1. **Environment**: Ubuntu Latest with .NET 5.0–10.0 (Windows adds .NET Framework 4.6.2–4.8.1)
-2. **Build Steps**: Checkout → Setup .NET → Restore → Build → Test → Coverage → Security
-3. **Artifacts**: Coverage reports and DevSkim results uploaded
-4. **Branch Protection**: Configured to require this workflow to pass before merging
+Plain build and test:
+```powershell
+dotnet restore
+dotnet build --no-restore --configuration Release
+dotnet test --no-build --configuration Release
+```
 
-### Branch Protection Configuration
-Branch protection rules are configured by running the local PowerShell script `scripts/Setup-BranchRuleset.ps1`. The script prompts you to choose repository settings during setup.
+### Requirements enforced by `.github/workflows/pr.yaml`
+- **Line coverage**: at least 95% for production assemblies (`src/`, `CODECOV_MINIMUM`) and 100% for test assemblies (`tests/`, `CODECOV_TEST_MINIMUM`)
+- **Test legs**: Linux x64, Linux ARM64, Windows x64, Windows ARM64 and macOS ARM64 must all pass
+- **Changelog**: a pull request that changes `src/` adds a fragment under `changelog/unreleased/` (see `changelog/unreleased/README.md` for the format and the `scripts/changelog.ps1 check` command)
+- **Static analysis**: InspectCode, DevSkim, CodeQL and Semgrep run on every pull request; warnings are errors
 
-**Single-Developer Configuration (Default):**
-- No PR approvals required (you can merge your own PRs)
-- Allows solo developers to merge their own PRs while still enforcing CI/CD checks
+## Conventions
 
-**Multi-Developer Configuration:**
-- Requires 1+ approval before merging
-- Requires code owner review
+- Follow `.editorconfig` (file-scoped namespaces, Allman braces, analyzer severities)
+- Test names follow `MethodUnderTest_when_condition_expected_result`
+- Protected files (`.editorconfig`, `Directory.Build.*`, `BannedSymbols.txt`, `*.globalconfig`, `*.ruleset`, `.github/workflows/*`) go in their own pull request
 
-**All Configurations Include:**
-- Require status checks to pass before merging
-- Require branches to be up to date
-- Require conversation resolution before merging
-- Restrict deletions and block force pushes
-- Require code scanning (CodeQL High+ severity)
+## Key Files
 
-**Branch Protection Setup Instructions:**
-1. Install GitHub CLI (gh) from https://cli.github.com/
-2. Authenticate: `gh auth login`
-3. From PowerShell 7+ (for example, using `pwsh`), run the branch protection setup script:
-   ```powershell
-   pwsh -File ./scripts/Setup-BranchRuleset.ps1
-   ```
-4. When prompted by the script, choose single-developer or multi-developer settings
-
-## Key Files and Locations
-
-### Root Directory Files
-- `README.md` - Basic template description (update for your project)
-- `LICENSE` - MIT License
-- `REPO-INSTRUCTIONS.md` - Template setup instructions (delete after setup)
-- `.editorconfig` - Code style configuration
-- `.gitignore` - .NET-specific gitignore
-
-### GitHub Directory (`.github/`)
-- `workflows/pr.yaml` - Main CI/CD pipeline
-- `ISSUE_TEMPLATE/` - Bug report (YAML) and feature request templates
-- `pull_request_template.md` - PR template with checklists
-- `CODEOWNERS` - Code ownership rules
-- `dependabot.yml` - Dependency update configuration
-
-### Project Directories (Currently Empty in Template)
-- `src/` - Application source code
-- `tests/` - Unit and integration tests
-- `benchmarks/` - Performance benchmarks
-- `examples/` - Example usage projects
-- `docs/` - Documentation (contains placeholder `index.html`)
-
-## Agent Guidelines
-
-### Trust These Instructions
-This information has been validated against the template structure and GitHub workflows. **Only search for additional information if these instructions are incomplete or found to be incorrect.**
-
-### When Working with This Template
-1. **Creating New Projects**: Follow the structure outlined in `REPO-INSTRUCTIONS.md`
-2. **Adding Dependencies**: Use `dotnet add package` commands
-3. **Code Style**: Follow `.editorconfig` rules (file-scoped namespaces, explicit typing)
-4. **Testing**: Ensure test projects follow `*Test*.csproj` naming convention
-5. **Coverage**: At least 95% line coverage on src/ and 100% on tests/ to pass CI
-6. **Security**: Review DevSkim findings and address security concerns
-
-### Validation Steps
-Before submitting changes:
-1. Run `dotnet restore && dotnet build --configuration Release`
-2. Run tests with coverage collection
-3. Verify coverage meets the 95% (src/) and 100% (tests/) thresholds
-4. Run DevSkim security scan
-5. Ensure all GitHub Actions checks pass
-
-This template provides a solid foundation for .NET projects with enterprise-grade CI/CD, security scanning, and development best practices built-in.
+- `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`
+- `docs/` - repository docs (formatting guide, workflow security, reproducible builds)
+- `docfx_project/` - the documentation site published to https://chris-wolfgang.github.io/Conflict.Modern/
+- `.github/workflows/pr.yaml` - the pull request pipeline
+- `.github/dependabot.yml` - dependency updates

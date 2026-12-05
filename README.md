@@ -36,16 +36,8 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ## 🚀 Quick Start
 
-{{QUICK_START_EXAMPLE}}
-
----
-
-## ✨ Features
-
-{{FEATURES_TABLE}}
-
-**Examples:**
-{{FEATURE_EXAMPLES}}
+The game is under active development on the `initial-dev` branch; `main` does not have a playable build yet.
+To try the work in progress, clone the repository, check out `initial-dev`, and follow **Building from Source** below.
 
 ---
 
@@ -176,9 +168,3 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - Analyzer configuration details
 
 ---
-
-
-## 🙏 Acknowledgments
-
-{{ACKNOWLEDGMENTS}}
-

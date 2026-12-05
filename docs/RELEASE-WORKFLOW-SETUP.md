@@ -8,10 +8,13 @@ This guide explains how to configure a repository to use the standard `release.y
 
 The release workflow triggers when you **publish a GitHub Release** and implements a comprehensive validation and automatic deployment process that:
 - ✅ Tests all target frameworks per test project on Windows
-- ✅ Enforces 95% code coverage threshold
-- ✅ Validates NuGet package integrity with smoke tests
-- ✅ Automatically publishes to NuGet.org after validation passes
-- ✅ Eliminates duplicate build work for faster releases
+- ✅ Enforces the coverage gates (95 % line coverage for `src/`, 100 % for `tests/`)
+- ✅ Validates NuGet package integrity with smoke tests and generates a CycloneDX SBOM
+- ✅ Builds the DocFX documentation before publishing, so a docs failure blocks the package
+- ✅ Records a SLSA build-provenance attestation for every package (`gh attestation verify`)
+- ✅ Publishes to NuGet.org via OIDC trusted publishing — no stored API key
+- ✅ Deploys the versioned documentation to `gh-pages`
+- ✅ Attaches the packages, SBOM, provenance bundle and coverage report to the GitHub Release
 
 ## Required Configuration
 
@@ -42,18 +45,27 @@ Ensure the following settings are enabled:
 - ✅ **Require a pull request before merging**
   - **Single developer repos:** 0 approvals (default)
   - **Multi-developer repos:** 1+ approvals (recommended)
-- ✅ **Require status checks to pass before merging**
-  - Required checks should include the following status check contexts:
-    - "Stage 1: Linux Tests (.NET 5.0-10.0) + Coverage Gate"
-    - "Stage 2: Windows Tests (.NET 5.0-10.0, Framework 4.6.2-4.8.1)"
-    - "Stage 3: macOS Tests (.NET 6.0-10.0)"
-    - "Security Scan (DevSkim)"
-    - "Security Scan (CodeQL)"
-- ✅ **Require branches to be up to date before merging**
+- ✅ **Require status checks to pass before merging**, with these contexts:
+  - "Protected Files Guard"
+  - "Detect .NET Projects"
+  - "Stage 1: Linux Tests + Coverage Gate"
+  - "Stage 2: Windows Tests"
+  - "Stage 3: macOS Tests"
+  - "Stage 4: Linux ARM64 Tests"
+  - "Stage 5: Windows ARM64 Tests"
+  - "AOT smoke (linux-arm64)"
+  - "Security Scan (DevSkim)"
+  - "Security Scan (CodeQL) (csharp)"
+  - "Secrets Scan (gitleaks)"
+  - "Changelog Fragment Check"
+
+  Stage 4, Stage 5 and the arm64 AOT leg are listed in the template's ruleset, but a repository requires each one only after that check has passed on its own `main` HEAD: a required check that never reports blocks every PR. Until then, leave it out of that repository's ruleset.
+
+  A required check name says what is checked, never how: no TFM ranges, OS or tool versions, because a ruleset requires a check by exact name and renaming the job blocks every PR until the ruleset is edited. The TFMs each stage ran are listed in that job's step summary.
+
 - ✅ **Require conversation resolution before merging**
-- ✅ **Do not allow bypassing the above settings** (recommended, even for admins)
-- ✅ **Restrict deletions**
-- ✅ **Require linear history** (optional but recommended)
+- ✅ **Block force pushes** and **Restrict deletions**
+- ✅ **Require linear history** — `Setup-BranchRuleset.ps1` adds it by default (and limits merges to squash/rebase; `-AllowMergeCommits` opts out); stacked PRs then use `scripts/restack.ps1` after each merge, see [STACKED-PRS.md](STACKED-PRS.md).
 
 **What this does:** Ensures all code merged to `main` has passed comprehensive validation, preventing broken releases.
 
@@ -84,10 +96,7 @@ The workflow triggers automatically when the release is published.
    - Uploads packages as artifacts
    - ✅ Auto-passes if packages are valid
 
-3. **Job 3: publish-nuget** (1-2 minutes)
-   - Validates NUGET_API_KEY secret
-   - Publishes packages to NuGet.org automatically
-   - ✅ Auto-completes if secret is valid
+6. **update-release-artifacts** — attaches the `.nupkg` / `.snupkg` / `.bom.json` files, the `<repo>-<tag>.intoto.jsonl` provenance bundle (which Scorecard's Signed-Releases check reads) and the zipped coverage report to the GitHub Release with `gh release upload`
 
 ### Monitoring the Workflow
 
@@ -138,28 +147,21 @@ The workflow triggers automatically when the release is published.
 
 ## Production Release Checklist
 
-Before creating a production GitHub Release (e.g., `v1.0.0`):
+Before publishing a production GitHub Release (for example `v1.0.0`):
 
-- [ ] All tests pass on all platforms (pr.yaml workflow)
-- [ ] Code coverage meets 95% threshold
-- [ ] Security scan shows no critical issues
-- [ ] Version numbers updated in `.csproj` files
-- [ ] `CHANGELOG.md` updated with release notes (if applicable)
-- [ ] All PRs merged to `main` branch
-- [ ] Local build succeeds: `dotnet build --configuration Release`
-- [ ] Local tests pass: `dotnet test --configuration Release`
+- [ ] All PRs merged to `main`; `pr.yaml` green on the last one
+- [ ] Every `src/` change since the last release has a changelog fragment (or the `no-changelog` label)
+- [ ] `pwsh ./scripts/changelog.ps1 assemble -Version X.Y.Z` run and merged
+- [ ] `<Version>X.Y.Z</Version>` set in the `src/` csproj(s) (the tag must match one of them) and merged
+- [ ] First release of a new calendar year: `<Copyright>` in `Directory.Build.props` bumped to `<first-year>-<this-year>` in the same PR (a literal year, never the build clock, so the tag rebuilds byte-identical; `LICENSE` kept in step)
+- [ ] Local dry run passes: `pwsh ./scripts/build-pr.ps1`
+- [ ] Security tab shows no open High/Critical alerts
 
-**Create a production release:**
-1. Go to your repository's **Releases** page
-2. Click **"Draft a new release"**
-3. Choose or create the version tag (e.g., `v1.0.0`) targeting `main`
-4. Add a title and release notes
-5. Click **"Publish release"**
-
-**After workflow completes:**
-- [ ] Verify packages appear on NuGet.org
-- [ ] Test installing package from NuGet.org in a clean project
-- [ ] Announce release (if applicable)
+**After the workflow completes:**
+- [ ] Verify the packages appear on NuGet.org and restore into a clean project
+- [ ] Verify the docs deployed: `pwsh ./scripts/Validate-DocsDeploy.ps1`
+- [ ] Verify the assets are attached to the release
+- [ ] If the repo enables package validation, bump `PackageValidationBaselineVersion` to the new version in a follow-up PR once the package is on the CDN
 
 ## Workflow Architecture
 
@@ -187,13 +189,12 @@ Before creating a production GitHub Release (e.g., `v1.0.0`):
 │  • Upload package artifacts                                 │
 └─────────────────────────────────────────────────────────────┘
                             │
-                            ▼ (only if packing succeeds)
-┌─────────────────────────────────────────────────────────────┐
-│  Job 3: publish-nuget (Windows)                             │
-│  • Download packages                                        │
-│  • Validate NUGET_API_KEY                                   │
-│  • Publish to NuGet.org automatically                       │
-└─────────────────────────────────────────────────────────────┘
+                            ▼
+┌──────────────────────────────────────────────────────────────┐
+│  update-release-artifacts                                    │
+│  • gh release upload: *.nupkg, *.snupkg, *.bom.json,         │
+│    *.intoto.jsonl, release-coverage.zip                      │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ## Key Improvements Over Previous Workflow

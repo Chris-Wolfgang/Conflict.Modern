@@ -274,7 +274,12 @@ if (-not $SkipTests -and -not $SkipCoverage -and $failed.Count -eq 0) {
 
     $coverageFiles = Get-ChildItem -Path TestResults -Recurse -Filter coverage.cobertura.xml -ErrorAction SilentlyContinue
 
-    if (-not $coverageFiles) {
+    if (-not $coverageFiles -and (Get-Variable -Name testProjects -ValueOnly -ErrorAction SilentlyContinue).Count -eq 0) {
+        # Step 2 found no test projects and no src projects (the in-dev shape it already
+        # reported as a legitimate skip), so there is no collector to have produced anything.
+        Write-Host "No test projects - no coverage to check (in-dev shape, as reported in Step 2)."
+    }
+    elseif (-not $coverageFiles) {
         # pr.yaml fails here rather than skipping: no coverage files means the collector
         # produced nothing, so the gate cannot run - and a gate that cannot run must fail,
         # or a local "all checks passed" hides a broken collector.

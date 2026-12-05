@@ -1,5 +1,7 @@
 # Release Workflow Setup Guide
 
+> **Conflict.Modern:** the game project sets `IsPackable` to `false`, so a release produces no `.nupkg` and `release.yaml` skips the NuGet publish job. The `NUGET_API_KEY` secret below is not needed unless a project here becomes packable.
+
 This guide explains how to configure a repository to use the standard `release.yaml` workflow. The same checklist applies whether you are bootstrapping a new repo from `repo-template` or auditing an existing one.
 
 ## Overview

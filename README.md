@@ -3,19 +3,15 @@
 A turn based modern warfare game
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![.NET](https://img.shields.io/badge/.NET-Multi--Targeted-purple.svg)](https://dotnet.microsoft.com/)
-[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Chris-Wolfgang/Conflict)
+[![.NET](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
+[![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Chris-Wolfgang/Conflict.Modern)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Chris-Wolfgang/Conflict.Modern/badge)](https://scorecard.dev/viewer/?uri=github.com/Chris-Wolfgang/Conflict.Modern)
 
 ---
 
 ## 📦 Installation
 
-```bash
-dotnet add package Wolfgang.Conflict
-```
-
-**NuGet Package:** Not applicable
+Conflict.Modern is a game, not a library: there is no NuGet package to install. Build it from source (see **Building from Source** below).
 
 ---
 
@@ -27,25 +23,17 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ## 📚 Documentation
 
-- **GitHub Repository:** [https://github.com/Chris-Wolfgang/Conflict](https://github.com/Chris-Wolfgang/Conflict)
-- **API Documentation:** https://Chris-Wolfgang.github.io/Conflict/
-- **Formatting Guide:** [README-FORMATTING.md](README-FORMATTING.md)
+- **GitHub Repository:** [https://github.com/Chris-Wolfgang/Conflict.Modern](https://github.com/Chris-Wolfgang/Conflict.Modern)
+- **API Documentation:** https://chris-wolfgang.github.io/Conflict.Modern/
+- **Formatting Guide:** [README-FORMATTING.md](docs/README-FORMATTING.md)
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ---
 
 ## 🚀 Quick Start
 
-{{QUICK_START_EXAMPLE}}
-
----
-
-## ✨ Features
-
-{{FEATURES_TABLE}}
-
-**Examples:**
-{{FEATURE_EXAMPLES}}
+The game is under active development on the `initial-dev` branch; `main` does not have a playable build yet.
+To try the work in progress, clone the repository, check out `initial-dev`, and follow **Building from Source** below.
 
 ---
 
@@ -53,11 +41,9 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 | Framework | Versions |
 |-----------|----------|
-| .NET Framework | .NET 4.6.2, .NET 4.7.0, .NET 4.7.1, .NET 4.7.2, .NET 4.8, .NET 4.8.1 |
-| .NET Core | .NET Core 3.1 |
-| .NET | .NET 5.0, .NET 6.0, .NET 7.0, .NET 8.0, .NET 9.0, .NET 10.0 |
+| .NET | .NET 10.0 |
 
-**Test matrix.** Every pull request runs the test suite on five legs and all five must pass: Linux x64, Linux ARM64, Windows x64, Windows ARM64 and macOS ARM64. Windows x64 runs every target framework (the only leg with .NET Framework); Linux x64 runs .NET Core 3.1 and .NET 5.0 and later; the three ARM64 legs run .NET 6.0 and later.
+**Test matrix.** Every pull request runs the test suite on five legs and all five must pass: Linux x64, Linux ARM64, Windows x64, Windows ARM64 and macOS ARM64. Every leg runs the .NET 10.0 tests.
 
 ---
 
@@ -77,7 +63,7 @@ This project enforces **strict code quality standards** through **7 specialized 
 
 ### Async-First Enforcement
 
-This library uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enforce async-first patterns:
+This project uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enforce async-first patterns:
 
 **Blocked APIs Include:**
 - ❌ `Task.Wait()`, `Task.Result` - Use `await` instead
@@ -94,15 +80,15 @@ This library uses **`BannedSymbols.txt`** to prohibit synchronous APIs and enfor
 ## 🛠️ Building from Source
 
 ### Prerequisites
-- [.NET 8.0 SDK](https://dotnet.microsoft.com/download) or later
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download) (the version pinned in `global.json`)
 - Optional: [PowerShell Core](https://github.com/PowerShell/PowerShell) for formatting scripts
 
 ### Build Steps
 
 ```bash
 # Clone the repository
-git clone https://github.com/Chris-Wolfgang/Conflict.git
-cd Conflict
+git clone https://github.com/Chris-Wolfgang/Conflict.Modern.git
+cd Conflict.Modern
 
 # Restore dependencies
 dotnet restore
@@ -114,7 +100,7 @@ dotnet build --configuration Release
 dotnet test --configuration Release
 
 # Run code formatting (PowerShell Core)
-pwsh ./format.ps1
+pwsh ./scripts/format.ps1
 ```
 
 ### Code Formatting
@@ -129,22 +115,22 @@ dotnet format
 dotnet format --verify-no-changes
 ```
 
-See [README-FORMATTING.md](README-FORMATTING.md) for detailed formatting guidelines.
+See [README-FORMATTING.md](docs/README-FORMATTING.md) for detailed formatting guidelines.
 
 ### Building Documentation
 
 This project uses [DocFX](https://dotnet.github.io/docfx/) to generate API documentation:
 
 ```bash
-# Install DocFX (one-time setup)
-dotnet tool install -g docfx
+# Restore the pinned local tools, DocFX included (one-time setup)
+dotnet tool restore
 
 # Generate API metadata and build documentation
 cd docfx_project
-docfx metadata  # Extract API metadata from source code
-docfx build     # Build HTML documentation
+dotnet docfx metadata  # Extract API metadata from source code
+dotnet docfx build     # Build HTML documentation
 
-# Documentation is generated in the docs/ folder at the repository root
+# Documentation is generated in docfx_project/_site/
 ```
 
 The documentation is automatically built and deployed to GitHub Pages when changes are pushed to the `main` branch.
@@ -153,14 +139,15 @@ The documentation is automatically built and deployed to GitHub Pages when chang
 ```bash
 # Serve documentation locally (with live reload)
 cd docfx_project
-docfx build --serve
+dotnet docfx build --serve
 
 # Open http://localhost:8080 in your browser
 ```
 
 **Documentation Structure:**
 - `docfx_project/` - DocFX configuration and source files
-- `docs/` - Generated HTML documentation (published to GitHub Pages)
+- `docfx_project/_site/` - Generated HTML documentation (published to GitHub Pages; not committed)
+- `docs/` - Hand-written repository docs (formatting guide, workflow security, reproducible builds)
 - `docfx_project/index.md` - Main landing page content
 - `docfx_project/docs/` - Additional documentation articles
 - `docfx_project/api/` - Auto-generated API reference YAML files
@@ -176,9 +163,3 @@ Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - Analyzer configuration details
 
 ---
-
-
-## 🙏 Acknowledgments
-
-{{ACKNOWLEDGMENTS}}
-

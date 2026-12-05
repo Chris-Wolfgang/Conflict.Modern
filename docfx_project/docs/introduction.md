@@ -22,5 +22,5 @@ If you need help with Wolfgang.Conflict, please:
 
 - Check the [Getting Started](getting-started.md) guide
 - Review the [API Reference](../api/index.md)
-- Visit the [GitHub repository](https://github.com/Chris-Wolfgang/Conflict)
-- Open an issue on [GitHub Issues](https://github.com/Chris-Wolfgang/Conflict/issues)
+- Visit the [GitHub repository](https://github.com/Chris-Wolfgang/Conflict.Modern)
+- Open an issue on [GitHub Issues](https://github.com/Chris-Wolfgang/Conflict.Modern/issues)

@@ -3,11 +3,8 @@
 Anyone can check that a published release of Conflict.Modern was built from the tagged source, without
 trusting this repository's CI. This page is for a consumer who has never seen the repository.
 
-> **Status.** This page describes the fleet reproducible-builds standard as it will apply here. The build inputs
-> (`global.json` SDK pin, literal copyright year, LF-normalized generated sources) are being put in place, but the
-> `reproducible-build.yaml` workflow and the release's `SHA256SUMS.txt` / `BUILD-MANIFEST.txt` assets have not landed
-> in this repository yet (they come from repo-template), and no release has been cut with them. Until then there is no
-> published hash list to compare against.
+> **Status.** `reproducible-build.yaml` and the release's attested `SHA256SUMS.txt` / `BUILD-MANIFEST.txt`
+> assets are in place, but no release has been cut yet, so there is no published hash list to compare against.
 
 ## What "reproducible" means here
 
@@ -72,7 +69,7 @@ You need git, the GitHub CLI (`gh`), Python 3 and a Linux machine (or container)
    for d in $(git ls-files 'src/*.csproj' 'src/**/*.csproj' | xargs -n1 dirname); do
      [ -d "$d/bin/Release" ] || continue
      (cd "$d/bin/Release" && find . -mindepth 2 -maxdepth 2 \( -name '*.dll' -o -name '*.pdb' \) \
-       | sed 's|^\./||' | xargs sha256sum)
+       | sed 's|^\./||' | xargs sha256sum | sed 's/ \*/  /')   # Git Bash on Windows prints ' *<file>' (binary mode)
    done | sort -u -k2 > ../rebuilt-assemblies.txt
    grep -vE '\.s?nupkg$' ../release/SHA256SUMS.txt | sort -k2 | diff - ../rebuilt-assemblies.txt \
      && echo "Assemblies and symbols: identical"

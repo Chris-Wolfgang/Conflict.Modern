@@ -26,7 +26,10 @@ permissions:
 
 concurrency:
   group: actions-audit-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a superseded pull_request run is cancelled. A push to main is never cancelled:
+  # with cancel-in-progress on every event, two merges a few minutes apart left the
+  # earlier merge commit with a cancelled run and no result for it on main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   actionlint:
@@ -43,6 +46,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 'stable'
+          # No go.mod or go.sum here: actionlint is installed with `go install`, so
+          # setup-go's default module cache has nothing to key on and warns on every run.
+          cache: false
 
       - name: Install actionlint
         run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -104,7 +110,7 @@ jobs:
       - name: Gate on high-severity findings
         # zizmor maps High severity to SARIF level=error; medium and below
         # upload as warning/note for the Security tab but do not block. A
-        # finding that is deliberate (e.g. pr.yaml's pull_request_target) is
+        # finding that is deliberate (e.g. protected-files.yaml's pull_request_target) is
         # accepted with an inline `# zizmor: ignore[rule]` next to the flagged
         # key — do NOT use a .zizmor.yml at the repo root: zizmor only reads
         # .github/zizmor.yml, so a root file is silently ignored.

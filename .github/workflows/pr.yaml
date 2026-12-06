@@ -1,6 +1,6 @@
 # Sequential PR validation workflow with coverage gating
 # Stage 1: Linux tests with 95% coverage requirement
-# Stage 2: Windows .NET (5.0-10.0) and .NET Framework (4.6.2-4.8.1) tests (only if Linux passes)
+# Stage 2: Windows .NET (5.0-11.0) and .NET Framework (4.6.2-4.8.1) tests (only if Linux passes)
 # Stage 3: macOS tests (only if Stage 2 passes)
 # Stage 4: Linux ARM64 tests and Stage 5: Windows ARM64 tests (net6.0+, in parallel with
 #   Stages 1-3, public repositories only; fleet standard test-matrix)
@@ -18,7 +18,7 @@
 #   with other changes. A PR therefore cannot weaken the checks it is subject to without either
 #   failing that guard or being a configuration-only PR that a maintainer reviews on its own.
 # - The only write scope in this file is `security-events: write` on inspectcode-upload, a job
-#   that never checks out PR code.
+#   that never checks out PR code and runs on push to main only, never on pull_request (#756).
 # - persist-credentials: false prevents the checkout token from being written to git config for subsequent git commands
 #   (it does NOT, by itself, prevent steps from accessing github.token / GITHUB_TOKEN if you explicitly expose it)
 
@@ -40,20 +40,28 @@ env:
   # (compiler-generated async state machines), and the gate reads only the
   # line-coverage column that ReportGenerator puts at end-of-row.
   CODECOV_TEST_MINIMUM: 100
-
+  
 on:
   pull_request:
     branches:
       - main
-  # A push to main re-runs the same gates on the merged result and keeps the InspectCode
-  # alert set on main current (a pull_request run attributes its SARIF to the PR ref).
+  # A push to main re-runs the same gates on the merged result and is the only run that
+  # uploads the InspectCode SARIF, keeping main's alert set current (#756).
   push:
     branches:
       - main
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # The event name is part of the group on purpose: while a repository migrates to this
+  # file, its main branch still triggers the previous pull_request_target workflow of the
+  # same name on every PR, and that run carries the REQUIRED check names. In one group the
+  # pull_request run (starting seconds later) cancels it and the PR is blocked on
+  # "cancelled" required checks; in separate groups both complete.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # Only a superseded pull_request run is cancelled. A push to main is never cancelled:
+  # with cancel-in-progress on every event, two merges a few minutes apart left the
+  # earlier merge commit with a cancelled run and no result for it on main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ============================================================================
@@ -99,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       has-projects: ${{ steps.check-projects.outputs.has-projects }}
-
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -266,8 +274,8 @@ jobs:
           # Install every SDK the test stages install. Solutions that
           # multi-target out-of-support TFMs (netcoreapp3.1 / net5.0 /
           # net6.0 / net7.0) are not guaranteed to restore their targeting
-          # packs under a lone 10.0.x SDK, so the solution build below can
-          # fail even when the test stages (which install 3.1.x-10.0.x)
+          # packs under a lone 11.0.x SDK, so the solution build below can
+          # fail even when the test stages (which install 3.1.x-11.0.x)
           # pass. Mirror those stages so InspectCode builds the same TFM set.
           dotnet-version: |
             3.1.x
@@ -277,6 +285,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Resolve solution
         id: sln
@@ -355,14 +364,16 @@ jobs:
 
       - name: Hand the SARIF to the upload job
         # Runs even when the gate below fails so warning-level findings still reach
-        # Code Scanning; the upload job holds the write scope this job does not.
+        # Code Scanning on push, and a PR keeps them as this artifact (#756); the upload
+        # job holds the write scope this job does not.
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: inspectcode-sarif
           path: inspect.sarif
           if-no-files-found: ignore
-          retention-days: 1
+          # A PR's only copy of the warnings (no PR upload, #756): keep it for review.
+          retention-days: 7
 
       - name: Gate on error-severity findings
         run: |
@@ -394,27 +405,35 @@ jobs:
             exit 1
           fi
           if [ "$count" -gt 0 ]; then
-            echo "::error::$count InspectCode error-severity finding(s) — see Security → Code scanning"
+            # A pull_request run uploads nothing to Code Scanning (#756), so the findings are
+            # listed here; the full SARIF is the run's `inspectcode-sarif` artifact.
+            jq -r '.runs[].results[] | select(.level=="error")
+              | "\(.locations[0].physicalLocation.artifactLocation.uri // "?"):\(.locations[0].physicalLocation.region.startLine // "?") \(.ruleId) \(.message.text)"' inspect.sarif
+            echo "::error::$count InspectCode error-severity finding(s), listed above; full SARIF in the inspectcode-sarif artifact"
             exit 1
           fi
           echo "✅ No error-severity InspectCode findings."
 
   # ============================================================================
-  # INSPECTCODE UPLOAD: the only job with security-events: write. It never checks
-  # out PR code — the checkout below is the base branch, which upload-sarif needs
-  # only to resolve the workspace — and it uploads the SARIF the job above produced. Runs after a gate failure too (the
-  # warnings are the point) but not when the analysis never ran.
+  # INSPECTCODE UPLOAD: the only job with security-events: write, and it runs on
+  # push to main only (#756), never on pull_request. It never checks out PR code —
+  # the checkout below is the branch that was pushed, which upload-sarif needs only
+  # to resolve the workspace — and it uploads the SARIF the job above produced.
+  # Runs after a gate failure too (the warnings are the point) but not when the
+  # analysis never ran.
   # ============================================================================
   inspectcode-upload:
     name: "ReSharper InspectCode (upload SARIF)"
     runs-on: ubuntu-latest
     needs: inspectcode
-    # A pull_request run from a fork (or by Dependabot) carries a read-only token that cannot write
-    # Code Scanning; those PRs still get the InspectCode gate above, just no SARIF upload.
+    # Push only (#756, option 2): no pull_request run, same-repo or fork, ever holds
+    # security-events: write. A PR still gets the InspectCode gate above, which fails on
+    # error-severity findings and lists them in its log, and the `inspectcode-sarif` artifact
+    # holds every finding; the Security tab's InspectCode alerts track `main` and update when
+    # the PR merges.
     if: >-
       always() && (needs.inspectcode.result == 'success' || needs.inspectcode.result == 'failure')
-      && (github.event_name == 'push'
-          || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
+      && github.event_name == 'push'
     timeout-minutes: 10
     permissions:
       contents: read
@@ -422,10 +441,10 @@ jobs:
       actions: read            # upload-sarif reads the workflow run to associate the analysis
 
     steps:
-      - name: Checkout base branch
+      - name: Checkout the pushed branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.ref || github.ref }}
+          ref: ${{ github.ref }}
           persist-credentials: false
 
       - name: Download the SARIF
@@ -446,14 +465,14 @@ jobs:
   # ============================================================================
   # STAGE 1: Linux - .NET Core/5+ Tests with Coverage Gate
   # ============================================================================
-  test-linux-core:
-    name: "Stage 1: Linux Tests (.NET 5.0-10.0) + Coverage Gate"
+  test-linux-core: 
+    name: "Stage 1: Linux Tests + Coverage Gate"
     # Pinned to 24.04: on ubuntu-latest (26.04) the netcoreapp3.1 test host finds no ICU it can
     # load and aborts. Keep the pin until the netcoreapp3.1 slot is handled another way.
     runs-on: ubuntu-24.04
     needs: detect-projects
     if: github.repository != 'Chris-Wolfgang/repo-template' && needs.detect-projects.outputs.has-projects == 'true'
-
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -503,6 +522,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Restore .NET workloads
         # Some projects (MAUI / MauiHybrid / Android / iOS / WPF) declare workloads via
@@ -521,58 +541,58 @@ jobs:
       - name: Restore and build (exclude .NET Framework-only projects)
         run: |
           echo "Finding .NET project files in repository (via find command)..."
-
+          
           # Filter out projects that ONLY target .NET Framework 4.x
           # Multi-targeting projects (e.g., net8.0;net48) will be INCLUDED
           projects=()
           project_found=false
-
+          
           while IFS= read -r -d '' proj; do
             project_found=true
             # Check if project has any .NET 5+ target framework
-            # Look for: net5.0, net6.0, net7.0, net8.0, net9.0, net10.0, or netcoreapp, netstandard
+            # Look for: net5.0, net6.0, net7.0, net8.0, net9.0, net10.0, net11.0, or netcoreapp, netstandard
             # Normalize line endings to handle multi-line <TargetFramework> / <TargetFrameworks> elements
-            if tr -d '\n\r' < "$proj" | grep -qE '<TargetFramework[s]?>.*(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0)|netcoreapp|netstandard)'; then
+            if tr -d '\n\r' < "$proj" | grep -qE '<TargetFramework[s]?>.*(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)|netcoreapp|netstandard)'; then
               projects+=("$proj")
               echo "✓ Including: $proj (has .NET 5+ or .NET Core target)"
             else
               echo "⊘ Excluding: $proj (Framework-only, incompatible with Linux)"
             fi
           done < <(find . -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -print0)
-
+          
           if [ "$project_found" = false ]; then
             echo "❌ No .NET projects found."
             echo "This should not occur as detect-projects already verified project existence."
             exit 1
           fi
-
+          
           if [ ${#projects[@]} -eq 0 ]; then
             echo "❌ No compatible .NET projects found."
             echo "All projects target only .NET Framework 4.x, which is incompatible with Linux."
             exit 1
           fi
-
+          
           echo ""
           echo "=========================================="
           echo "Projects to build:"
           echo "=========================================="
           printf '%s\n' "${projects[@]}"
           echo ""
-
+          
           # Restore each project
           echo "Restoring projects..."
           for proj in "${projects[@]}"; do
             echo "Restoring: $proj"
             dotnet restore "$proj" || exit 1
           done
-
+          
           echo ""
           echo "Building projects..."
           # Build each project, handling multi-targeting projects
           # For multi-targeting projects, build only Linux-compatible frameworks (.NET 5.0+, .NET Core, .NET Standard)
           for proj in "${projects[@]}"; do
             echo "Building: $proj"
-
+            
             # Extract target frameworks via MSBuild property evaluation.
             # This handles multi-line <TargetFrameworks> XML, conditional property groups,
             # and TFMs inherited from Directory.Build.props — all of which break grep-based parsing.
@@ -593,16 +613,16 @@ jobs:
               fi
               tfm_raw=$(printf '%s\n' "$tfm_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^TargetFramework[=:][[:space:]]*//' | tr -d '[:space:]' || true)
             fi
-            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0)|netcoreapp[0-9.]+|netstandard[0-9.]+)$' || true)
-
+            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)|netcoreapp[0-9.]+|netstandard[0-9.]+)$' || true)
+            
             if [ -z "$frameworks" ]; then
               echo "⚠️  No Linux-compatible frameworks found in $proj"
               continue
             fi
-
+            
             # Check if this is a multi-targeting project
             framework_count=$(echo "$frameworks" | wc -l)
-
+            
             if [ "$framework_count" -eq 1 ]; then
               # Single target framework - build normally
               echo "  Target framework: $frameworks"
@@ -617,11 +637,11 @@ jobs:
               done <<< "$frameworks"
             fi
           done
-
+          
           echo ""
           echo "✅ All compatible projects built successfully"
 
-      - name: Run tests with coverage (.NET Core 5.0 - 10.0)
+      - name: Run tests with coverage (.NET Core 5.0 - 11.0)
         # Explicit bash: GitHub's implicit default is `bash -e` WITHOUT
         # pipefail; the explicit form is `bash -eo pipefail`, which the
         # `dotnet test ... | tee` below needs so a failing test run is not
@@ -645,11 +665,13 @@ jobs:
             exit 0
           fi
 
-          # Every test project runs here, *.Tests.Integration.* included: this is the
+          # Every test project runs here, including those marked
+          # <RequiresLinuxContainers>true</RequiresLinuxContainers>: this is the
           # job that gates coverage, and every test assembly is held to
           # CODECOV_TEST_MINIMUM. Linux runners have Docker, so Testcontainers-based
           # integration suites run as they do locally. (Integration projects used to be
           # excluded "for a separate workflow", which left them unmeasured everywhere.)
+          # Stages 2 and 3 skip ONLY the marked projects; see Stage 2 for the property.
           mapfile -d '' -t test_projects < <(find ./tests -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -print0)
 
           # Assemblies that actually ran tests in this job. The coverage steps below
@@ -659,6 +681,12 @@ jobs:
           ran_assemblies_file="$RUNNER_TEMP/stage1-ran-test-assemblies.txt"
           : > "$ran_assemblies_file"
 
+          # Assembly names of EVERY project under tests/ (ran here or not), as MSBuild
+          # evaluates them per TFM. The coverage gate below gates by location, so it
+          # reads this file instead of re-deriving names from the raw csproj.
+          test_assemblies_file="$RUNNER_TEMP/stage1-test-assembly-names.txt"
+          : > "$test_assemblies_file"
+
           if [ ${#test_projects[@]} -eq 0 ]; then
             if find ./src -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -print -quit 2>/dev/null | grep -q .; then
               echo "❌ No test projects under ./tests but ./src contains projects — refusing to silently skip the coverage gate."
@@ -667,18 +695,27 @@ jobs:
             echo "ℹ️  No test projects found under ./tests and no ./src projects — skipping test stage (template-pack / in-dev shape)."
             exit 0
           fi
-
+          
           echo "=========================================="
           echo "Found test projects:"
           echo "=========================================="
           printf '%s\n' "${test_projects[@]}"
           echo ""
+          
+          # The TFM list lives in the step summary, not the job name: a ruleset requires
+          # a check by exact name, so a name that encodes TFMs breaks on every TFM change.
+          {
+            echo "### Stage 1: Linux target frameworks tested"
+            echo ""
+            echo "| Test project | Target frameworks |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           for test_proj in "${test_projects[@]}"; do
             echo "=========================================="
             echo "Testing project: $test_proj"
             echo "=========================================="
-
+            
             # Extract target frameworks via MSBuild property evaluation (handles multi-line XML
             # and Directory.Build.props inheritance — both break grep-based parsing).
             # Falls back from <TargetFrameworks> (multiple) to <TargetFramework> (single).
@@ -698,43 +735,82 @@ jobs:
               fi
               tfm_raw=$(printf '%s\n' "$tfm_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^TargetFramework[=:][[:space:]]*//' | tr -d '[:space:]' || true)
             fi
-            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0)|netcoreapp3\.1)$' || true)
+            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)|netcoreapp3\.1)$' || true)
 
+            # Evaluate the assembly name per TFM through MSBuild, like TargetFrameworks
+            # above. A raw <AssemblyName> grep of the csproj misses a value inherited
+            # from Directory.Build.props, split across lines, built from other
+            # properties or conditioned on the TFM, and Summary.txt reports coverage
+            # under the EVALUATED name, so a mismatch reads as "no coverage data".
+            # Every TFM is evaluated (not only the ones this stage runs) because the
+            # coverage gate keys on location, and a fixture under tests/ that a test
+            # project references has a coverage row too. A failed or empty evaluation
+            # fails the step: a gate that cannot name its rows must not pass.
+            asm_by_fw=""
+            while IFS= read -r fw; do
+              [ -z "$fw" ] && continue
+              if ! asm_out=$(dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:AssemblyName 2>"$RUNNER_TEMP/msbuild-eval.err"); then
+                echo "::error file=$test_proj::MSBuild evaluation of AssemblyName failed for $test_proj ($fw)"; cat "$RUNNER_TEMP/msbuild-eval.err"; exit 1
+              fi
+              asm=$(printf '%s\n' "$asm_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^AssemblyName[=:][[:space:]]*//' | tr -d '[:space:]' || true)
+              if [ -z "$asm" ]; then
+                echo "::error file=$test_proj::MSBuild evaluated an empty AssemblyName for $test_proj ($fw)"; exit 1
+              fi
+              asm_by_fw="${asm_by_fw}${fw} ${asm}"$'\n'
+              echo "$asm" >> "$test_assemblies_file"
+            done < <(printf '%s' "$tfm_raw" | tr ';' '\n')
+            
             if [ -z "$frameworks" ]; then
-              echo "⊘ Skipping: No compatible .NET 5.0-10.0 target frameworks found"
+              echo "⊘ Skipping: No compatible .NET 5.0-11.0 target frameworks found"
               echo ""
               continue
             fi
-
+            
             # Only projects that really run tests: an AOT smoke executable or a fixture
             # under tests/ has nothing for the adapter to execute and would trip the
             # zero-tests guard below. IsTestProject comes from Microsoft.NET.Test.Sdk's
             # props (imported per TFM after restore); fall back to the PackageReference
-            # itself. Mirrors scripts/build-pr.ps1 and scripts/tfm-parity.ps1.
+            # itself. A project under tests/ is skipped ONLY on an explicit opt-out:
+            # `<IsTestProject>false</IsTestProject>` in its project file (Test.Sdk sets
+            # the property only when it is still empty, so the opt-out always wins).
+            # A project with neither Test.Sdk nor the opt-out FAILS the step: a test
+            # project that lost its Microsoft.NET.Test.Sdk reference used to drop out
+            # of the gate silently, before the zero-tests guard could see it.
+            # Mirrors scripts/build-pr.ps1 and scripts/tfm-parity.ps1 (which still skip).
             is_test_project=false
+            opted_out=false
             while IFS= read -r fw; do
               [ -z "$fw" ] && continue
-              if dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>/dev/null | grep -qi '^true$'; then
+              is_test_value=$(dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>/dev/null | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+              if [ "$is_test_value" = "true" ]; then
                 is_test_project=true; break
+              fi
+              if [ "$is_test_value" = "false" ]; then
+                opted_out=true; break
               fi
               if dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getItem:PackageReference 2>/dev/null | grep -qi '"Identity": *"Microsoft.NET.Test.Sdk"'; then
                 is_test_project=true; break
               fi
             done <<< "$frameworks"
-            if [ "$is_test_project" = false ]; then
-              echo "⊘ Skipping: not a test project (no IsTestProject / Microsoft.NET.Test.Sdk)"
+            if [ "$opted_out" = true ]; then
+              echo "⊘ Skipping: opted out of dotnet test (<IsTestProject>false</IsTestProject> is set explicitly)"
               echo ""
               continue
             fi
+            if [ "$is_test_project" = false ]; then
+              echo "::error file=$test_proj::Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) and no explicit opt-out — a project under ./tests must either reference Microsoft.NET.Test.Sdk or set <IsTestProject>false</IsTestProject>. Skipping it silently would hide a test project that lost its Test.Sdk reference from the zero-tests guard, so this guard fails the job instead."
+              exit 1
+            fi
 
             echo "Target frameworks: $(echo "$frameworks" | tr '\n' ' ')"
+            echo "| $(basename "$test_proj") | $(echo "$frameworks" | tr '\n' ' ') |" >> "$GITHUB_STEP_SUMMARY"
             echo ""
-
+            
             # Test each framework that the project actually targets
             while IFS= read -r fw; do
               [ -z "$fw" ] && continue
               echo "Testing framework: $fw"
-
+              
               # Capture the console output as well as showing it: `dotnet test`
               # exits 0 when the runner finds NO tests ("No test is available in
               # ..."), which is how ETL-FixedWidth ran zero tests on two TFMs for
@@ -755,15 +831,10 @@ jobs:
                 exit 1
               fi
               rm -f "$test_log"
+              # Record the evaluated name for THIS TFM (it can differ per TFM); the
+              # row check de-duplicates.
+              printf '%s' "$asm_by_fw" | awk -v fw="$fw" '$1 == fw { print $2 }' >> "$ran_assemblies_file"
             done <<< "$frameworks"
-            # Same assembly-name rule as the coverage gate below. This step runs under
-            # pipefail, and grep exits 1 when the csproj sets no <AssemblyName>; the
-            # `|| true` covers only that no-match case (the basename fallback follows).
-            asm=$(grep -oE '<AssemblyName>[^<]+' "$test_proj" 2>/dev/null | head -1 | cut -d'>' -f2 || true)
-            if [ -z "$asm" ]; then
-              asm=$(basename "$test_proj"); asm="${asm%.*}"
-            fi
-            echo "$asm" >> "$ran_assemblies_file"
             echo ""
           done
 
@@ -806,13 +877,16 @@ jobs:
           echo "Coverage Summary:"
           cat CoverageReport/Summary.txt
           echo ""
-
+          
           failed_projects=""
           threshold=${CODECOV_MINIMUM:-95}
           test_threshold=${CODECOV_TEST_MINIMUM:-100}
           matched_count=0
 
           # Build the set of assembly names produced by projects under tests/.
+          # The test step evaluated them through MSBuild, per project and TFM,
+          # and wrote them to this file (see there for why a raw csproj grep is
+          # not enough).
           #
           # DO NOT identify test assemblies by name. Shipped PRODUCT packages
           # legitimately contain "Test" — e.g. Wolfgang.Etl.TestKit and
@@ -823,14 +897,12 @@ jobs:
           # Delimited with '|' on both sides so membership tests can't match a
           # prefix (|Foo| must not match |FooBar|).
           test_assemblies="|"
-          if [ -d ./tests ]; then
-            while IFS= read -r -d '' proj; do
-              asm=$(grep -oE '<AssemblyName>[^<]+' "$proj" 2>/dev/null | head -1 | cut -d'>' -f2)
-              if [ -z "$asm" ]; then
-                asm=$(basename "$proj"); asm="${asm%.*}"
-              fi
+          test_assemblies_file="$RUNNER_TEMP/stage1-test-assembly-names.txt"
+          if [ -f "$test_assemblies_file" ]; then
+            while IFS= read -r asm; do
+              [ -z "$asm" ] && continue
               test_assemblies="${test_assemblies}${asm}|"
-            done < <(find ./tests -type f \( -name '*.csproj' -o -name '*.vbproj' -o -name '*.fsproj' \) -print0)
+            done < <(sort -u "$test_assemblies_file")
           fi
           echo "Test assemblies (gated at ${test_threshold}%): ${test_assemblies}"
           echo ""
@@ -951,11 +1023,18 @@ jobs:
   # STAGE 2: Windows - All .NET Tests (Gated by Stage 1)
   # ============================================================================
   test-windows:
-    name: "Stage 2: Windows Tests (.NET 5.0-10.0, Framework 4.6.2-4.8.1)"
+    name: "Stage 2: Windows Tests"
     runs-on: windows-latest
     needs: [detect-projects, test-linux-core]
-    if: github.repository != 'Chris-Wolfgang/repo-template' && needs.detect-projects.outputs.has-projects == 'true'
-
+    # PR_PLATFORMS (repository variable, optional): the platforms Stage 2/3 run on, e.g.
+    # "linux,windows". Unset or empty means all three. Linux (Stage 1) always runs. A
+    # platform that is switched off skips its job, which still satisfies a ruleset that
+    # requires the check, so the required-check list need not change per repository.
+    if: >-
+      github.repository != 'Chris-Wolfgang/repo-template'
+      && needs.detect-projects.outputs.has-projects == 'true'
+      && (vars.PR_PLATFORMS == '' || contains(vars.PR_PLATFORMS, 'windows'))
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -973,6 +1052,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: TFM parity between src/ and test projects (guard 3)
         # Warns when a src/ project targets a framework no test project can
@@ -1010,7 +1090,7 @@ jobs:
       - name: Build solution
         run: dotnet build --no-restore --configuration Release
 
-      - name: Run all .NET tests (.NET 5.0-10.0 and Framework 4.6.2-4.8.1)
+      - name: Run all .NET tests (.NET 5.0-11.0 and Framework 4.6.2-4.8.1)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -1042,13 +1122,13 @@ jobs:
             Write-Host "ℹ️  No test projects found under ./tests and no ./src projects — skipping test stage (template-pack / in-dev shape)."
             exit 0
           }
-
+          
           Write-Host "==========================================" -ForegroundColor Cyan
           Write-Host "Found test projects:" -ForegroundColor Cyan
           Write-Host "==========================================" -ForegroundColor Cyan
           $testProjects | ForEach-Object { Write-Host $_.FullName -ForegroundColor White }
           Write-Host ""
-
+          
           # The Stage 1 ledger, on this stage. #654 added it to Stage 1 only, so a test assembly
           # that ran here and recorded nothing still dropped out of the coverage gate silently.
           # Recorded only for projects that ran a COVERAGE-COLLECTING framework: net4x and
@@ -1056,11 +1136,18 @@ jobs:
           # targeting only those must not be expected to have a coverage row.
           $ranAssemblies = @()
 
+          # The TFM list lives in the step summary, not the job name: a ruleset requires
+          # a check by exact name, so a name that encodes TFMs breaks on every TFM change.
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value @('### Stage 2: Windows target frameworks tested', '', '| Test project | Target frameworks |', '|---|---|')
+          # Assembly names of EVERY project under tests/ (ran here or not), as MSBuild
+          # evaluates them per TFM; the coverage gate below reads them (see Stage 1).
+          $testAssemblyNames = @()
+
           foreach ($testProj in $testProjects) {
             Write-Host "==========================================" -ForegroundColor Cyan
             Write-Host "Testing project: $($testProj.FullName)" -ForegroundColor Cyan
             Write-Host "==========================================" -ForegroundColor Cyan
-
+            
             # Extract target frameworks via MSBuild property evaluation (handles
             # multi-line XML, Directory.Build.props inheritance and conditional
             # properties — all of which break regex parsing of the raw csproj).
@@ -1083,29 +1170,60 @@ jobs:
               continue
             }
 
+            # Evaluate the assembly name per TFM through MSBuild, like TargetFrameworks
+            # above (see Stage 1 for why a raw <AssemblyName> regex is not enough).
+            # Every TFM is evaluated, not only the ones this stage runs. A failed or
+            # empty evaluation fails the step.
+            $asmByFw = @{}
+            foreach ($fw in @($tfmRaw -split ';' | Where-Object { $_ })) {
+              $asmRaw = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:AssemblyName 2>$null |
+                Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error file=$($testProj.FullName)::MSBuild evaluation of AssemblyName failed ($fw)"; exit 1 }
+              $asm = ("$asmRaw" -replace '^AssemblyName[=:]\s*', '').Trim()
+              if (-not $asm) { Write-Host "::error file=$($testProj.FullName)::MSBuild evaluated an empty AssemblyName ($fw)"; exit 1 }
+              $asmByFw[$fw] = $asm
+              $testAssemblyNames += $asm
+            }
+
             # Split by semicolon for multi-targeting projects
             $allFrameworks = @($tfmRaw -split ';' | Where-Object { $_ })
 
-            # *.Tests.Integration.* projects do not run on this stage, as on Stage 3 (macOS).
-            # Windows runners cannot run the Linux containers those suites need, so every
-            # integration test would be Skipped and the assembly would report near-0% coverage
-            # against CODECOV_TEST_MINIMUM. Stage 1 (Linux, Docker available) runs them and
-            # gates their coverage. Skipped here, they never enter this stage's ran-assemblies
+            # A project that sets the MSBuild property RequiresLinuxContainers to true does not
+            # run on this stage, as on Stage 3 (macOS). Windows runners cannot run the Linux
+            # containers its suites need (Testcontainers, Docker.DotNet, ...), so every test
+            # would be Skipped and the assembly would report near-0% coverage against
+            # CODECOV_TEST_MINIMUM. Stage 1 (Linux, Docker available) runs it and gates its
+            # coverage. Declare it in the test csproj, unconditionally (it is read once per
+            # project, like TargetFrameworks, not per TFM):
+            #   <RequiresLinuxContainers>true</RequiresLinuxContainers>
+            # The marker decides, not the project NAME: a *.Tests.Integration.* project that
+            # needs no container runs here like any other, and this is the only stage that runs
+            # its .NET Framework TFMs. Skipped projects never enter this stage's ran-assemblies
             # ledger, so the row check below does not expect them either.
-            # The skip comes AFTER TFM discovery so a TFM Stage 1 cannot run (its allowlist is
-            # net5.0-net10.0 + netcoreapp3.1; e.g. net48 or net8.0-windows) is still reported
+            # The check comes AFTER TFM discovery so a TFM Stage 1 cannot run (its allowlist is
+            # net5.0-net11.0 + netcoreapp3.1; e.g. net48 or net8.0-windows) is still reported
             # as running nowhere, instead of vanishing with the project.
-            if ($testProj.Name -like '*.Tests.Integration.*') {
-              $notOnStage1 = @($allFrameworks | Where-Object { $_ -notmatch '^(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0)|netcoreapp3\.1)$' })
+            # A failed evaluation fails the step, and so does any value other than true, false
+            # or empty: a typo must not quietly decide where a suite runs.
+            $rlcRaw = (dotnet msbuild $testProj.FullName -noLogo -getProperty:RequiresLinuxContainers 2>$null |
+              Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error file=$($testProj.FullName)::MSBuild evaluation of RequiresLinuxContainers failed"; exit 1 }
+            $requiresLinuxContainers = ("$rlcRaw" -replace '^RequiresLinuxContainers[=:]\s*', '').Trim()
+            if ($requiresLinuxContainers -and ($requiresLinuxContainers -notin @('true', 'false'))) {
+              Write-Host "::error file=$($testProj.FullName)::RequiresLinuxContainers must be true or false, not '$requiresLinuxContainers'"
+              exit 1
+            }
+            if ($requiresLinuxContainers -eq 'true') {
+              $notOnStage1 = @($allFrameworks | Where-Object { $_ -notmatch '^(net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)|netcoreapp3\.1)$' })
               if ($notOnStage1.Count -gt 0) {
-                Write-Host "::warning file=$($testProj.FullName)::TFM(s) not covered by any CI stage: $($notOnStage1 -join ', ') — integration projects run only on Stage 1 (Linux), which does not run these TFMs."
+                Write-Host "::warning file=$($testProj.FullName)::TFM(s) not covered by any CI stage: $($notOnStage1 -join ', ') — projects marked RequiresLinuxContainers run only on Stage 1 (Linux), which does not run these TFMs."
               }
-              Write-Host "::notice file=$($testProj.FullName)::Integration test project skipped on Stage 2 (Windows cannot run Linux containers); it runs and is coverage-gated in Stage 1."
+              Write-Host "::notice file=$($testProj.FullName)::RequiresLinuxContainers=true: skipped on Stage 2 (Windows cannot run Linux containers); it runs and is coverage-gated in Stage 1."
               Write-Host ""
               continue
             }
 
-            $frameworks = @($allFrameworks | Where-Object { $_ -match '^net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|462|47|471|472|48|481|coreapp3\.1)$' })
+            $frameworks = @($allFrameworks | Where-Object { $_ -match '^net(5\.0|6\.0|7\.0|8\.0|9\.0|10\.0|11\.0|462|47|471|472|48|481|coreapp3\.1)$' })
 
             # This stage is the full-TFM backstop (every TFM the other stages
             # skip runs here), so a TFM this allowlist drops runs NOWHERE. Say so
@@ -1118,37 +1236,48 @@ jobs:
             }
 
             if ($frameworks.Count -eq 0) {
-              Write-Host "⊘ Skipping: No compatible .NET 5.0-10.0 or Framework 4.6.2-4.8.1 target frameworks found" -ForegroundColor Yellow
+              Write-Host "⊘ Skipping: No compatible .NET 5.0-11.0 or Framework 4.6.2-4.8.1 target frameworks found" -ForegroundColor Yellow
               Write-Host ""
               continue
             }
-
+            
             # Only projects that really run tests (see the Linux stage): IsTestProject
             # per TFM, falling back to the Microsoft.NET.Test.Sdk PackageReference.
+            # Skipped ONLY on the explicit opt-out `<IsTestProject>false</IsTestProject>`;
+            # a project with neither Test.Sdk nor the opt-out fails the step so a test
+            # project that lost its Test.Sdk reference cannot drop out silently.
             $isTestProject = $false
+            $optedOut = $false
             foreach ($fw in $frameworks) {
               $isTest = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>$null |
                 Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
-              if (("$isTest" -replace '^IsTestProject[=:]\s*', '').Trim() -ieq 'true') { $isTestProject = $true; break }
+              $isTestValue = ("$isTest" -replace '^IsTestProject[=:]\s*', '').Trim()
+              if ($isTestValue -ieq 'true') { $isTestProject = $true; break }
+              if ($isTestValue -ieq 'false') { $optedOut = $true; break }
               $refs = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getItem:PackageReference 2>$null | Out-String)
               if ($refs.Trim() -and ((ConvertFrom-Json $refs).Items.PackageReference | Where-Object { $_.Identity -ieq 'Microsoft.NET.Test.Sdk' })) { $isTestProject = $true; break }
             }
-            if (-not $isTestProject) {
-              Write-Host "⊘ Skipping: not a test project (no IsTestProject / Microsoft.NET.Test.Sdk)" -ForegroundColor Yellow
+            if ($optedOut) {
+              Write-Host "⊘ Skipping: opted out of dotnet test (<IsTestProject>false</IsTestProject> is set explicitly)" -ForegroundColor Yellow
               Write-Host ""
               continue
             }
+            if (-not $isTestProject) {
+              Write-Host "::error file=$($testProj.FullName)::Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) and no explicit opt-out — a project under ./tests must either reference Microsoft.NET.Test.Sdk or set <IsTestProject>false</IsTestProject>. Skipping it silently would hide a test project that lost its Test.Sdk reference from the zero-tests guard, so this guard fails the job instead."
+              exit 1
+            }
 
             Write-Host "Target frameworks: $($frameworks -join ', ')" -ForegroundColor White
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| $($testProj.Name) | $($frameworks -join ' ') |"
             Write-Host ""
-
+            
             # Test each framework; collect coverage only for .NET 5.0+ TFMs.
             # netcoreapp3.1 and net4x are tested but excluded from coverage:
             # netcoreapp3.1 has no matching test TFM on Linux (Stage 1) so its numbers
             # would not be comparable; net4x cannot use the XPlat collector on Windows.
-            $collectedCoverage = $false
             foreach ($fw in $frameworks) {
               Write-Host "Testing framework: $fw" -ForegroundColor Yellow
+              $collectsCoverage = $fw -match '^net([5-9]|[1-9][0-9]+)\.'
 
               # Tee the console output so the zero-tests-ran guard below can read
               # it: `dotnet test` exits 0 when the runner finds NO tests, which is
@@ -1157,7 +1286,7 @@ jobs:
               # total (vstest prints "Total: N" at verbosity=minimal and "Total tests: N"
               # at verbosity=normal; MTP prints "total: N").
               $testLog = [System.IO.Path]::GetTempFileName()
-              if ($fw -match '^net([5-9]|[1-9][0-9]+)\.') {
+              if ($collectsCoverage) {
                 dotnet test $testProj.FullName `
                   --configuration Release `
                   --framework $fw `
@@ -1166,7 +1295,6 @@ jobs:
                   --settings coverlet.runsettings `
                   --results-directory "./TestResults" `
                   --logger "console;verbosity=normal" 2>&1 | Tee-Object -FilePath $testLog
-                $collectedCoverage = $true
               } else {
                 dotnet test $testProj.FullName `
                   --configuration Release `
@@ -1185,17 +1313,17 @@ jobs:
                 Write-Host "::error file=$($testProj.FullName)::Zero tests ran for $fw — the test adapter found nothing to execute (missing/incompatible xunit.runner.visualstudio for this TFM?). dotnet test exits 0 in this case, so this guard fails the job instead."
                 exit 1
               }
-            }
-
-            if ($collectedCoverage) {
-              $asmMatch = [regex]::Match((Get-Content $testProj.FullName -Raw), '<AssemblyName>([^<]+)</AssemblyName>')
-              $ranAssemblies += if ($asmMatch.Success) { $asmMatch.Groups[1].Value.Trim() } else { $testProj.BaseName }
+              # Record the evaluated name for THIS TFM (it can differ per TFM); the
+              # row check de-duplicates.
+              if ($collectsCoverage) { $ranAssemblies += $asmByFw[$fw] }
             }
             Write-Host ""
           }
 
           $ranFile = Join-Path $env:RUNNER_TEMP 'stage2-ran-test-assemblies.txt'
           Set-Content -Path $ranFile -Value $ranAssemblies
+          $namesFile = Join-Path $env:RUNNER_TEMP 'stage2-test-assembly-names.txt'
+          Set-Content -Path $namesFile -Value $testAssemblyNames
           Write-Host "Recorded $($ranAssemblies.Count) test assembly/assemblies with coverage: $($ranAssemblies -join ', ')"
 
       - name: Check for coverage files
@@ -1291,17 +1419,16 @@ jobs:
           $matchedCount   = 0
 
           # Set of assembly names produced by projects under tests/ — see the
-          # matching Stage 1 block. Identify test assemblies by LOCATION, never
-          # by name: shipped product packages such as Wolfgang.Etl.TestKit and
-          # Wolfgang.AuditTrail.TestKit.Xunit contain "Test" and live in src/,
-          # and matching on the name would hold product code to the test
-          # threshold.
+          # matching Stage 1 block. The test step evaluated them through MSBuild,
+          # per project and TFM, and wrote them to this file. Identify test
+          # assemblies by LOCATION, never by name: shipped product packages such
+          # as Wolfgang.Etl.TestKit and Wolfgang.AuditTrail.TestKit.Xunit contain
+          # "Test" and live in src/, and matching on the name would hold product
+          # code to the test threshold.
           $testAssemblies = @()
-          if (Test-Path "tests") {
-            Get-ChildItem -Path "tests" -Recurse -File -Include *.csproj,*.vbproj,*.fsproj | ForEach-Object {
-              $m = [regex]::Match((Get-Content $_.FullName -Raw), '<AssemblyName>([^<]+)</AssemblyName>')
-              $testAssemblies += $(if ($m.Success) { $m.Groups[1].Value.Trim() } else { $_.BaseName })
-            }
+          $namesFile = Join-Path $env:RUNNER_TEMP 'stage2-test-assembly-names.txt'
+          if (Test-Path $namesFile) {
+            $testAssemblies = @(Get-Content $namesFile | Where-Object { $_.Trim() } | Sort-Object -Unique)
           }
           Write-Host "Test assemblies (gated at ${testThreshold}%): $($testAssemblies -join ', ')"
           Write-Host ""
@@ -1395,11 +1522,15 @@ jobs:
   # STAGE 3: macOS Tests (Gated by Stage 2)
   # ============================================================================
   test-macos-core:
-    name: "Stage 3: macOS Tests (.NET 6.0-10.0)"
+    name: "Stage 3: macOS Tests"
     runs-on: macos-latest
     needs: [detect-projects, test-windows]
-    if: github.repository != 'Chris-Wolfgang/repo-template' && needs.detect-projects.outputs.has-projects == 'true'
-
+    # See PR_PLATFORMS on Stage 2. Stage 3 follows Stage 2, so "linux,macos" also skips it.
+    if: >-
+      github.repository != 'Chris-Wolfgang/repo-template'
+      && needs.detect-projects.outputs.has-projects == 'true'
+      && (vars.PR_PLATFORMS == '' || contains(vars.PR_PLATFORMS, 'macos'))
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -1415,6 +1546,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Restore .NET workloads
         # Some projects (MAUI / MauiHybrid / Android / iOS / WPF) declare workloads via
@@ -1433,58 +1565,58 @@ jobs:
       - name: Restore and build (exclude .NET Framework-only projects)
         run: |
           echo "Enumerating tracked .NET project files (git ls-files)..."
-
+          
           # Filter out projects that ONLY target .NET Framework 4.x
           # Multi-targeting projects (e.g., net8.0;net48) will be INCLUDED
           projects=()
           project_found=false
-
+          
           while IFS= read -r -d '' proj; do
             project_found=true
             # Check if project has any .NET 6+ target framework (macOS ARM64 compatible)
-            # Look for: net6.0, net7.0, net8.0, net9.0, net10.0
+            # Look for: net6.0, net7.0, net8.0, net9.0, net10.0, net11.0
             # Normalize newlines to spaces so multi-line <TargetFrameworks> elements are matched correctly
-            if tr $'\n' ' ' < "$proj" | grep -qE '<TargetFramework[s]?>[^<]*net(6\.0|7\.0|8\.0|9\.0|10\.0)'; then
+            if tr $'\n' ' ' < "$proj" | grep -qE '<TargetFramework[s]?>[^<]*net(6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)'; then
               projects+=("$proj")
               echo "✓ Including: $proj (has .NET 6+ target)"
             else
               echo "⊘ Excluding: $proj (no .NET 6+ target, incompatible with macOS ARM64)"
             fi
           done < <(git ls-files -z -- '*.csproj' '*.vbproj' '*.fsproj')
-
+          
           if [ "$project_found" = false ]; then
             echo "❌ No .NET projects found."
             echo "This should not occur as detect-projects already verified project existence."
             exit 1
           fi
-
+          
           if [ ${#projects[@]} -eq 0 ]; then
             echo "❌ No compatible .NET projects found."
             echo "All projects lack .NET 6+ targets, which are required for macOS ARM64."
             exit 1
           fi
-
+          
           echo ""
           echo "=========================================="
           echo "Projects to build (excluding .NET Framework-only projects):"
           echo "=========================================="
           printf '%s\n' "${projects[@]}"
           echo ""
-
+          
           # Restore each project
           echo "Restoring projects..."
           for proj in "${projects[@]}"; do
             echo "Restoring: $proj"
             dotnet restore "$proj" || exit 1
           done
-
+          
           echo ""
           echo "Building projects..."
           # Build each project, handling multi-targeting projects
-          # For multi-targeting projects, build only macOS ARM64-compatible frameworks (net6.0-10.0)
+          # For multi-targeting projects, build only macOS ARM64-compatible frameworks (net6.0-11.0)
           for proj in "${projects[@]}"; do
             echo "Building: $proj"
-
+            
             # Extract target frameworks via MSBuild property evaluation (handles multi-line XML
             # and Directory.Build.props inheritance). Filter to .NET 6+ for macOS ARM64 compatibility.
             # Falls back from <TargetFrameworks> (multiple) to <TargetFramework> (single).
@@ -1504,16 +1636,16 @@ jobs:
               fi
               tfm_raw=$(printf '%s\n' "$tfm_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^TargetFramework[=:][[:space:]]*//' | tr -d '[:space:]' || true)
             fi
-            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^net(6\.0|7\.0|8\.0|9\.0|10\.0)$' || true)
-
+            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^net(6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)$' || true)
+            
             if [ -z "$frameworks" ]; then
               echo "⚠️  No macOS ARM64-compatible frameworks found in $proj"
               continue
             fi
-
+            
             # Check if this is a multi-targeting project
             framework_count=$(echo "$frameworks" | wc -l)
-
+            
             if [ "$framework_count" -eq 1 ]; then
               # Single target framework - build normally
               echo "  Target framework: $frameworks"
@@ -1528,7 +1660,7 @@ jobs:
               done <<< "$frameworks"
             fi
           done
-
+          
           echo ""
           echo "✅ All compatible projects built successfully"
 
@@ -1552,23 +1684,24 @@ jobs:
             exit 0
           fi
 
+          # Assemblies that actually ran tests in this job. The coverage gate below
+          # requires a coverage row for each one, so a test project whose coverage is
+          # never collected (e.g. no coverlet.collector) fails the gate instead of
+          # silently dropping out of it. Mirrors Stage 1.
+          ran_assemblies_file="$RUNNER_TEMP/stage3-ran-test-assemblies.txt"
+          : > "$ran_assemblies_file"
+
+          # Assembly names of EVERY project under tests/ (ran here or not), as MSBuild
+          # evaluates them per TFM; the coverage gate below reads them (see Stage 1).
+          test_assemblies_file="$RUNNER_TEMP/stage3-test-assembly-names.txt"
+          : > "$test_assemblies_file"
+
           # while-read rather than mapfile: macOS runners ship bash 3.2, which has no
           # mapfile (the step would die with exit 127 before running a single test).
           test_projects=()
           while IFS= read -r -d '' file; do
             test_projects+=("$file")
-          done < <(find ./tests -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -not -name "*.Tests.Integration.*" -print0)
-
-          # Report any integration test projects deliberately excluded from the
-          # coverage gate, so the skip is visible rather than silent (they are
-          # expected to run in a separate workflow).
-          excluded_integration=()
-          while IFS= read -r -d '' file; do
-            excluded_integration+=("$file")
-          done < <(find ./tests -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -name "*.Tests.Integration.*" -print0)
-          if [ ${#excluded_integration[@]} -gt 0 ]; then
-            echo "::notice::Excluded ${#excluded_integration[@]} integration test project(s) from the coverage gate (expected to run in a separate workflow): ${excluded_integration[*]}"
-          fi
+          done < <(find ./tests -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -print0)
 
           if [ ${#test_projects[@]} -eq 0 ]; then
             if find ./src -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -print -quit 2>/dev/null | grep -q .; then
@@ -1578,17 +1711,48 @@ jobs:
             echo "ℹ️  No test projects found under ./tests and no ./src projects — skipping test stage (template-pack / in-dev shape)."
             exit 0
           fi
-
+          
           echo "=========================================="
           echo "Found test projects:"
           echo "=========================================="
           printf '%s\n' "${test_projects[@]}"
           echo ""
+          
+          # The TFM list lives in the step summary, not the job name: a ruleset requires
+          # a check by exact name, so a name that encodes TFMs breaks on every TFM change.
+          {
+            echo "### Stage 3: macOS target frameworks tested"
+            echo ""
+            echo "| Test project | Target frameworks |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           for test_proj in "${test_projects[@]}"; do
             echo "=========================================="
             echo "Testing project: $test_proj"
             echo "=========================================="
+            
+            # Projects that set <RequiresLinuxContainers>true</RequiresLinuxContainers> are skipped
+            # here, as on Stage 2 (see there): macOS runners cannot run the Linux containers their
+            # suites need. Stage 1 (Linux) runs and coverage-gates them. The marker decides, not
+            # the project name. A failed evaluation fails the step, and so does any value other
+            # than true, false or empty.
+            if ! rlc_out=$(dotnet msbuild "$test_proj" -noLogo -getProperty:RequiresLinuxContainers 2>"$RUNNER_TEMP/msbuild-eval.err"); then
+              echo "::error file=$test_proj::MSBuild evaluation of RequiresLinuxContainers failed for $test_proj"; cat "$RUNNER_TEMP/msbuild-eval.err"; exit 1
+            fi
+            rlc=$(printf '%s\n' "$rlc_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^RequiresLinuxContainers[=:][[:space:]]*//' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]' || true)
+            case "$rlc" in
+              true)
+                echo "::notice file=$test_proj::RequiresLinuxContainers=true: skipped on Stage 3 (macOS cannot run Linux containers); it runs and is coverage-gated in Stage 1."
+                echo ""
+                continue
+                ;;
+              ''|false) ;;
+              *)
+                echo "::error file=$test_proj::RequiresLinuxContainers must be true or false, not '$rlc'"
+                exit 1
+                ;;
+            esac
 
             # Extract target frameworks via MSBuild property evaluation (handles multi-line XML
             # and Directory.Build.props inheritance). Filter to .NET 6+ for macOS ARM64 compatibility.
@@ -1609,38 +1773,72 @@ jobs:
               fi
               tfm_raw=$(printf '%s\n' "$tfm_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^TargetFramework[=:][[:space:]]*//' | tr -d '[:space:]' || true)
             fi
-            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^net(6\.0|7\.0|8\.0|9\.0|10\.0)$' || true)
+            frameworks=$(printf '%s' "$tfm_raw" | tr ';' '\n' | grep -E '^net(6\.0|7\.0|8\.0|9\.0|10\.0|11\.0)$' || true)
 
+            # Evaluate the assembly name per TFM through MSBuild, like TargetFrameworks
+            # above (see Stage 1 for why a raw <AssemblyName> grep is not enough).
+            # Every TFM is evaluated, not only the ones this stage runs. A failed or
+            # empty evaluation fails the step.
+            asm_by_fw=""
+            while IFS= read -r fw; do
+              [ -z "$fw" ] && continue
+              if ! asm_out=$(dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:AssemblyName 2>"$RUNNER_TEMP/msbuild-eval.err"); then
+                echo "::error file=$test_proj::MSBuild evaluation of AssemblyName failed for $test_proj ($fw)"; cat "$RUNNER_TEMP/msbuild-eval.err"; exit 1
+              fi
+              asm=$(printf '%s\n' "$asm_out" | grep -v '^[[:space:]]*$' | tail -n1 | sed 's/^AssemblyName[=:][[:space:]]*//' | tr -d '[:space:]' || true)
+              if [ -z "$asm" ]; then
+                echo "::error file=$test_proj::MSBuild evaluated an empty AssemblyName for $test_proj ($fw)"; exit 1
+              fi
+              asm_by_fw="${asm_by_fw}${fw} ${asm}"$'\n'
+              echo "$asm" >> "$test_assemblies_file"
+            done < <(printf '%s' "$tfm_raw" | tr ';' '\n')
+            
             if [ -z "$frameworks" ]; then
               echo "⊘ Skipping: No compatible .NET 6.0-10.0 target frameworks found (ARM64 required)"
               echo ""
               continue
             fi
-
+            
             # Only projects that really run tests: an AOT smoke executable or a fixture
             # under tests/ has nothing for the adapter to execute and would trip the
             # zero-tests guard below. IsTestProject comes from Microsoft.NET.Test.Sdk's
             # props (imported per TFM after restore); fall back to the PackageReference
-            # itself. Mirrors scripts/build-pr.ps1 and scripts/tfm-parity.ps1.
+            # itself. A project under tests/ is skipped ONLY on an explicit opt-out:
+            # `<IsTestProject>false</IsTestProject>` in its project file (Test.Sdk sets
+            # the property only when it is still empty, so the opt-out always wins).
+            # A project with neither Test.Sdk nor the opt-out FAILS the step: a test
+            # project that lost its Microsoft.NET.Test.Sdk reference used to drop out
+            # of the gate silently, before the zero-tests guard could see it.
+            # Mirrors scripts/build-pr.ps1 and scripts/tfm-parity.ps1 (which still skip).
             is_test_project=false
+            opted_out=false
             while IFS= read -r fw; do
               [ -z "$fw" ] && continue
-              if dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>/dev/null | grep -qi '^true$'; then
+              is_test_value=$(dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getProperty:IsTestProject 2>/dev/null | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+              if [ "$is_test_value" = "true" ]; then
                 is_test_project=true; break
+              fi
+              if [ "$is_test_value" = "false" ]; then
+                opted_out=true; break
               fi
               if dotnet msbuild "$test_proj" -noLogo -p:Configuration=Release "-p:TargetFramework=$fw" -getItem:PackageReference 2>/dev/null | grep -qi '"Identity": *"Microsoft.NET.Test.Sdk"'; then
                 is_test_project=true; break
               fi
             done <<< "$frameworks"
-            if [ "$is_test_project" = false ]; then
-              echo "⊘ Skipping: not a test project (no IsTestProject / Microsoft.NET.Test.Sdk)"
+            if [ "$opted_out" = true ]; then
+              echo "⊘ Skipping: opted out of dotnet test (<IsTestProject>false</IsTestProject> is set explicitly)"
               echo ""
               continue
             fi
+            if [ "$is_test_project" = false ]; then
+              echo "::error file=$test_proj::Not a test project (no IsTestProject / Microsoft.NET.Test.Sdk) and no explicit opt-out — a project under ./tests must either reference Microsoft.NET.Test.Sdk or set <IsTestProject>false</IsTestProject>. Skipping it silently would hide a test project that lost its Test.Sdk reference from the zero-tests guard, so this guard fails the job instead."
+              exit 1
+            fi
 
             echo "Target frameworks: $(echo "$frameworks" | tr '\n' ' ')"
+            echo "| $(basename "$test_proj") | $(echo "$frameworks" | tr '\n' ' ') |" >> "$GITHUB_STEP_SUMMARY"
             echo ""
-
+            
             # Test each framework that the project actually targets
             # All frameworks here are net6.0+ so all get coverage
             while IFS= read -r fw; do
@@ -1662,6 +1860,9 @@ jobs:
                 exit 1
               fi
               rm -f "$test_log"
+              # Record the evaluated name for THIS TFM (it can differ per TFM); the
+              # row check de-duplicates.
+              printf '%s' "$asm_by_fw" | awk -v fw="$fw" '$1 == fw { print $2 }' >> "$ran_assemblies_file"
             done <<< "$frameworks"
             echo ""
           done
@@ -1683,13 +1884,19 @@ jobs:
 
       - name: Enforce coverage thresholds
         run: |
-          # If no cobertura files were produced (no tests, all test projects
-          # skipped, etc.), the preceding step explicitly skipped report
-          # generation. Mirror that here — gating only when coverage was
-          # actually collected — instead of failing with "Coverage report
-          # not generated!" on jobs that legitimately had nothing to cover.
+          # No cobertura files is legitimate only when nothing ran (no tests, every
+          # test project skipped): the preceding step then skipped report generation
+          # and this gate has nothing to cover. When the test step recorded assemblies
+          # that DID run, the gate cannot be evaluated and must fail, as Stages 1 and 2
+          # do, instead of passing on missing coverage.
+          ran_assemblies_file="$RUNNER_TEMP/stage3-ran-test-assemblies.txt"
           if ! find ./TestResults -name "coverage.cobertura.xml" -print -quit 2>/dev/null | grep -q .; then
-            echo "ℹ️  No coverage files produced — skipping coverage gate (consistent with the prior 'skipping report generation' notice)."
+            if [ -s "$ran_assemblies_file" ]; then
+              echo "❌ Tests ran but produced no coverage files - the coverage gate cannot be evaluated. Test assemblies that ran:"
+              cat "$ran_assemblies_file"
+              exit 1
+            fi
+            echo "ℹ️  No coverage files produced and no test assembly ran — skipping coverage gate (consistent with the prior 'skipping report generation' notice)."
             exit 0
           fi
           if [ ! -f "CoverageReport/Summary.txt" ]; then
@@ -1707,18 +1914,17 @@ jobs:
           MATCHED=0
 
           # Assembly names produced by projects under tests/ — see the matching
-          # Stage 1 block. Identify test assemblies by LOCATION, never by name:
-          # shipped product packages such as Wolfgang.Etl.TestKit live in src/
-          # and contain "Test".
+          # Stage 1 block. The test step evaluated them through MSBuild, per
+          # project and TFM, and wrote them to this file. Identify test
+          # assemblies by LOCATION, never by name: shipped product packages such
+          # as Wolfgang.Etl.TestKit live in src/ and contain "Test".
           TEST_ASSEMBLIES="|"
-          if [ -d ./tests ]; then
-            while IFS= read -r -d '' proj; do
-              asm=$(grep -oE '<AssemblyName>[^<]+' "$proj" 2>/dev/null | head -1 | cut -d'>' -f2)
-              if [ -z "$asm" ]; then
-                asm=$(basename "$proj"); asm="${asm%.*}"
-              fi
+          TEST_ASSEMBLIES_FILE="$RUNNER_TEMP/stage3-test-assembly-names.txt"
+          if [ -f "$TEST_ASSEMBLIES_FILE" ]; then
+            while IFS= read -r asm; do
+              [ -z "$asm" ] && continue
               TEST_ASSEMBLIES="${TEST_ASSEMBLIES}${asm}|"
-            done < <(find ./tests -type f \( -name '*.csproj' -o -name '*.vbproj' -o -name '*.fsproj' \) -print0)
+            done < <(sort -u "$TEST_ASSEMBLIES_FILE")
           fi
           echo "Test assemblies (gated at ${TEST_THRESHOLD}%): ${TEST_ASSEMBLIES}"
           echo ""
@@ -1748,6 +1954,19 @@ jobs:
           if [ "$MATCHED" -eq 0 ]; then
             echo "❌ Coverage parser matched 0 modules in Summary.txt — regex or report format is out of sync. Refusing to silently pass the gate."
             exit 1
+          fi
+
+          # Every test assembly that ran must appear in the report. A missing row means
+          # its coverage was never collected, and an unmeasured assembly must not pass.
+          if [ -f "$ran_assemblies_file" ]; then
+            while IFS= read -r asm; do
+              [ -z "$asm" ] && continue
+              if ! awk -v asm="$asm" '/^[^ ]/ && $1 == asm { found = 1 } END { exit !found }' CoverageReport/Summary.txt; then
+                echo "Checking test module: '$asm' - Coverage: none collected"
+                echo "  ❌ FAIL: tests ran but no coverage was recorded (is coverlet.collector referenced?)"
+                FAILED=1
+              fi
+            done < <(sort -u "$ran_assemblies_file")
           fi
 
           if [ "$FAILED" -ne 0 ]; then
@@ -1786,6 +2005,7 @@ jobs:
           echo "Architecture: $(uname -m)"
           echo ""
           echo "Skipped frameworks (no ARM64 support):"
+          echo "  - .NET Core 3.1 ❌"
           echo "  - .NET 5.0 ❌"
           echo ""
           echo "Tested frameworks (ARM64 compatible):"
@@ -1794,8 +2014,9 @@ jobs:
           echo "  - .NET 8.0 ✅"
           echo "  - .NET 9.0 ✅"
           echo "  - .NET 10.0 ✅"
+          echo "  - .NET 11.0 ✅"
           echo ""
-          echo ".NET Core 5.0 are tested on Linux and Windows"
+          echo ".NET Core 3.1 is tested on Windows (Stage 2); .NET 5.0 is tested on Linux (Stage 1) and Windows (Stage 2)"
           echo ""
 
       - name: Summarize pipeline result
@@ -1925,7 +2146,7 @@ jobs:
           echo ""
           echo "Building projects..."
           # Build each project, handling multi-targeting projects
-          # For multi-targeting projects, build only linux-arm64 frameworks (net6.0-10.0)
+          # For multi-targeting projects, build only linux-arm64 frameworks (net6.0-11.0)
           for proj in "${projects[@]}"; do
             echo "Building: $proj"
             
@@ -2267,7 +2488,7 @@ jobs:
           echo ""
           echo "Building projects..."
           # Build each project, handling multi-targeting projects
-          # For multi-targeting projects, build only windows-arm64 frameworks (net6.0-10.0)
+          # For multi-targeting projects, build only windows-arm64 frameworks (net6.0-11.0)
           for proj in "${projects[@]}"; do
             echo "Building: $proj"
             
@@ -2521,7 +2742,7 @@ jobs:
   security-scan:
     name: "Security Scan (DevSkim)"
     runs-on: ubuntu-latest
-
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -2539,7 +2760,7 @@ jobs:
             --file-format text \
             --output-file devskim-results.txt \
             --ignore-rule-ids DS176209 \
-            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**"
+            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/**"
 
       - name: Display security scan results
         if: always()
@@ -2550,12 +2771,22 @@ jobs:
             echo "=========================================="
             cat devskim-results.txt
             echo ""
-
-            if grep -qi "error\|critical\|high" devskim-results.txt; then
-              echo "❌ Security issues detected - review required"
+            
+            # Every finding fails the gate - Critical, Important, Moderate, BestPractice and
+            # ManualReview alike - the same policy TreatWarningsAsErrors applies to the
+            # compiler. A finding line is "<file>:<line>:<col>:<line>:<col> [Severity] DSnnnnnn ..."
+            # in the text format; matching that shape instead of a severity word keeps the
+            # gate independent of DevSkim's vocabulary (the old error|critical|high grep
+            # matched only Critical). A false positive is excluded as narrowly as it can be -
+            # by rule id, by glob, or inline on the line - never by lowering the bar.
+            findings=$(grep -cE '^.+:[0-9]+:[0-9]+:[0-9]+:[0-9]+ \[[A-Za-z]+\] DS[0-9]+' devskim-results.txt || true)
+            if [ "$findings" -gt 0 ]; then
+              echo "By severity:"
+              grep -oE '\[[A-Za-z]+\]' devskim-results.txt | sort | uniq -c
+              echo "❌ $findings DevSkim finding(s) - every finding fails this gate; fix it or exclude the rule id with a reason"
               exit 1
             else
-              echo "✅ No critical security issues found"
+              echo "✅ No DevSkim findings"
             fi
           else
             echo "✅ No security issues found"

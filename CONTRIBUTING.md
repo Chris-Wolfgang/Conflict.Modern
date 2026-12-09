@@ -155,7 +155,7 @@ var now = DateTimeOffset.UtcNow;
 ## Build and Test Instructions
 
 ### Prerequisites
-- .NET 8.0 SDK or later
+- .NET 10.0 SDK (the version pinned in `global.json`); this is a build requirement for this repository, which targets `net10.0` only
 - PowerShell Core (optional, for formatting scripts)
 
 ### Build the Project

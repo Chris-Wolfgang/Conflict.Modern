@@ -9,12 +9,12 @@ public enum ArmorClass
     /// <summary>Soft targets — infantry and unarmored personnel.</summary>
     Infantry,
 
-    /// <summary>Light armor — APCs, IFVs, recon vehicles, helicopters from above.</summary>
+    /// <summary>Light armor — APCs, IFVs, recon vehicles, self-propelled artillery.</summary>
     LightArmor,
 
-    /// <summary>Heavy armor — main battle tanks.</summary>
+    /// <summary>Heavy armor — main battle tanks. Infantry small arms do nothing to it.</summary>
     HeavyArmor,
 
-    /// <summary>Aircraft — fighters, bombers, helicopters from below.</summary>
+    /// <summary>Aircraft — fighters, bombers and helicopters, whichever direction the shot comes from.</summary>
     Aircraft
 }

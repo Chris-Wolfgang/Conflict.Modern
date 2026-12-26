@@ -33,7 +33,9 @@
           "favicon.svg",
           "favicon.ico",
           "apple-touch-icon.png",
-          "images/**"
+          "images/**",
+          "public/**",
+          "versions.json"
         ]
       }
     ],
@@ -54,7 +56,7 @@
       "_disableTocFilter": false,
       "_enableDarkMode": true,
       "colorMode": "dark",
-      "_baseUrl": "https://Chris-Wolfgang.github.io/Conflict/",
+      "_baseUrl": "https://chris-wolfgang.github.io/Conflict.Modern/",
       "pdf": true
     }
   }

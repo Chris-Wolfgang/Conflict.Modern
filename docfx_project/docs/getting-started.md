@@ -1,26 +1,22 @@
 # Getting Started
 
-This guide will help you quickly get up and running with Wolfgang.Conflict.Modern.
+This guide will help you quickly get up and running with Wolfgang.Conflict.
 
 ## Prerequisites
 
 <!-- List any prerequisites needed. For example:
-- .NET 8.0 or later
+- .NET 10.0 SDK
 - Visual Studio 2022 or Visual Studio Code
 -->
 
 ## Installation
 
-### Via NuGet Package Manager
+There is no NuGet package; Conflict.Modern is a game. Clone the repository and build it:
 
 ```bash
-dotnet add package Wolfgang.Conflict.Modern
-```
-
-### Via Package Manager Console
-
-```powershell
-Install-Package Wolfgang.Conflict.Modern
+git clone https://github.com/Chris-Wolfgang/Conflict.Modern.git
+cd Conflict.Modern
+dotnet build --configuration Release
 ```
 
 ## Quick Start
@@ -31,7 +27,7 @@ Install-Package Wolfgang.Conflict.Modern
 // Add your quick start code example here
 // This should show the simplest way to use your library
 
-using Wolfgang.Conflict.Modern;
+using Wolfgang.Conflict;
 
 // Example usage
 ```
@@ -39,7 +35,7 @@ using Wolfgang.Conflict.Modern;
 ## Next Steps
 
 - Explore the [API Reference](../api/index.md) for detailed documentation
-- Read the [Introduction](introduction.md) to learn more about Wolfgang.Conflict.Modern
+- Read the [Introduction](introduction.md) to learn more about Wolfgang.Conflict
 - Check out example projects in the [GitHub repository](https://github.com/Chris-Wolfgang/Conflict.Modern)
 
 ## Common Issues

@@ -23,7 +23,9 @@ on:
       - main
 ```
 
-### 2. Configuration File Protection
+- The workflow file, the code and every analyzer/config file come from the PR's merge commit, so what is validated is what merges.
+- GitHub gives a `pull_request` run a **read-only `GITHUB_TOKEN`** and **no repository secrets** when the PR comes from a fork; `pr.yaml` declares `permissions: contents: read` so same-repo PRs get the same. Nothing in `pr.yaml` reads a secret.
+- The push-to-`main` run re-validates the merged result and is the only run that uploads the InspectCode SARIF, so the InspectCode alert set tracks `main`. A `pull_request` run uploads nothing: it gets the InspectCode gate, which lists its error-severity findings in the job log, and the `inspectcode-sarif` artifact with every finding (#756).
 
 **Problem**: While `pull_request_target` protects the workflow YAML, the checked-out code includes configuration files (`.editorconfig`, `BannedSymbols.txt`, etc.) that control:
 - Code analyzer behavior
@@ -43,7 +45,16 @@ A malicious PR could modify these files to disable security checks.
 - `*.ruleset` - Code analysis rulesets
 - `.github/workflows/*.yml` and `.github/workflows/*.yaml` - Workflow definitions
 
-In addition to the overwrite step, a separate "Detect protected configuration file changes" step in `pr.yaml` causes the PR to fail if any of these files differ from `main`, signalling that a maintainer must manually review the change. Dependabot is exempted (its bumps to `Directory.Build.props` are legitimate).
+**Protected files** — everything that shapes what CI checks:
+- `.github/workflows/*.yml` / `*.yaml` — the workflows themselves
+- `.editorconfig` (root and nested), `*.globalconfig`, `*.ruleset`, `*.DotSettings` — analyzer and InspectCode severities
+- `Directory.Build.props`, `Directory.Build.targets`, `BannedSymbols.txt` — build properties and banned-API rules
+- `coverlet.runsettings` — coverage collection (exclusions, instrumentation)
+- `.config/dotnet-tools.json` — the pinned versions of every CI tool (`dotnet tool restore`); a PR must not be able to redirect which tool code CI executes
+- `.github/license-audit/*.json` — license-audit policy (allow-list, ignored packages, URL mappings, overrides), read by `license-audit.yaml`
+- `.github/requirements/*` — the hash-pinned Python dependencies CI installs and then EXECUTES (`pip install --require-hashes -r .github/requirements/zizmor.txt`, and the same for semgrep); the hashes live in the same file, so they are no defence against a PR editing it
+- `.gitleaks.toml` — secrets-scan rules and allowlist
+- `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`, `scripts/third-party-notices.ps1` — the CI scripts `pr.yaml` and `license-audit.yaml` run from the PR's tree
 
 **Implementation** (in jobs that consume project source — e.g. `detect-projects`, the test stages, and the security scans; *not* the `secrets-scan` job, which only fetches `.gitleaks.toml`):
 ```yaml
@@ -70,6 +81,8 @@ In addition to the overwrite step, a separate "Detect protected configuration fi
     done
 ```
 
+**Public repositories need an Actions event policy for it.** GitHub's default Actions policy blocks `pull_request_target` in public repositories (enforced from 2026-12-02). A blocked run is a `startup_failure` with no jobs: the required check never reports, the PR is stuck, and the run cannot be re-run. Create a repository-level policy that allows the event for `.github/workflows/protected-files.yaml` only — never an unscoped one, which would block every other event — as described in [repo-template repository-baseline.md, item 25](https://github.com/Chris-Wolfgang/repo-template/blob/main/docs/repository-baseline.md#25-actions-policy-allows-pull_request_target-for-the-protected-files-guard). It is a repository setting and must be created once per repository.
+
 ### 3. Credential Protection
 
 **Mechanism**: `persist-credentials: false`
@@ -95,7 +108,17 @@ permissions:
   contents: read
 ```
 
-This limits the impact if the `GITHUB_TOKEN` is somehow exposed or misused.
+is the workflow default. The only elevation is `security-events: write` (+ `actions: read`) on `inspectcode-upload`, scoped to that job, which runs on push to `main` only, never on `pull_request`.
+
+### 5. No Write Scope in Any Job That Builds PR Code
+
+**Mechanism**: job split — `inspectcode` (checks out and builds the code, `contents: read` only, hands `inspect.sarif` off as an artifact) and `inspectcode-upload` (runs on push to `main` only, checks out the pushed branch, downloads the artifact and is the only job holding `security-events: write`).
+
+Every job that runs the PR's code — `detect-projects`, `inspectcode`, the three test stages, `security-scan` — holds `contents: read` and nothing else, so a PR's MSBuild targets, tests or analyzers can reach neither the repository nor Code Scanning through the job token. `inspectcode-upload` never runs on `pull_request`, same-repository, fork or Dependabot alike (#756), so no PR run holds a write scope at all; every PR still gets the InspectCode gate and the `inspectcode-sarif` artifact.
+
+### 6. Pinned Actions and Audited Workflow Files
+
+Every external action referenced by `uses:` in `.github/workflows/` is pinned to a full commit SHA with a `# vMAJOR.MINOR.PATCH` comment (repository baseline item 11; a same-repository reference such as `uses: ./.github/workflows/docfx.yaml` needs no pin — it runs at the calling commit); Dependabot's `github-actions` ecosystem moves the pins. `actions-audit.yaml` runs on every PR: `actionlint` (workflow YAML + embedded shell via shellcheck) is a hard gate, and `zizmor` uploads every finding to the Security tab and **fails the job on High-severity findings**. The one deliberate pattern zizmor objects to — `protected-files.yaml`'s `pull_request_target` — is accepted with an inline `# zizmor: ignore[dangerous-triggers]` on the flagged key, never with a config file (`zizmor` only reads `.github/zizmor.yml`; a root `.zizmor.yml` is silently ignored). Because any such change touches a workflow file, it also trips the protected-files guard and is reviewed by a maintainer.
 
 ## Attack Scenarios Prevented
 
@@ -169,10 +192,9 @@ PR #2: New feature
 
 When adding new configuration files that control code quality or security:
 
-1. Add the file name to the `config_files` array in every job that runs `Fetch trusted configuration files from main branch` (the project-detection job, each test-stage job, and the security-scan jobs — search `pr.yaml` for that step name to find them all). The `secrets-scan` job does not consume project config files and does not need to be updated.
-2. Add the file path to the "Detect protected configuration file changes" guard in `pr.yaml` so PRs that touch the file fail with a maintainer-review banner.
-3. Test that the file is correctly fetched from main branch.
-4. Update this documentation.
+1. Add the file to `protected-files.yaml` — the fixed-name `case` list for an exact name, or the `grep -iE` pattern for a wildcard.
+2. Update the list in this document. It is the only copy: [CONTRIBUTING.md](../CONTRIBUTING.md)
+   characterises the categories and links here rather than repeating the names.
 
 ## References
 

@@ -11,8 +11,8 @@ A file belongs to the first area whose pattern it matches.
 | # | Area | Paths | Files | Lines (approx.) |
 |---|---|---|---|---|
 | 1 | core | `src/`, `data/` (`Wolfgang.Conflict.Core` and the bundled faction JSON) | 40 | 2.4k |
-| 2 | tests | `tests/` (`Wolfgang.Conflict.Core.Tests.Unit`) | 24 | 2.7k |
-| 3 | ci-build-docs | `*` (everything else: `.github/`, `scripts/`, `docfx_project/`, `docs/`, `changelog/`, `benchmarks/`, `examples/`, root `*.md`, `LICENSE`, and the root build and config files `Directory.Build.props`, `.editorconfig`, `.globalconfig`, `BannedSymbols.txt`, `*.slnx`, `coverlet.runsettings`, `.gitleaks.toml`, `.gitattributes`, `.gitignore`) | 52 | 8.0k |
+| 2 | tests | `tests/` (`Wolfgang.Conflict.Core.Tests.Unit`) | 25 | 2.8k |
+| 3 | ci-build-docs | `*` (everything else: `.github/`, `scripts/`, `docfx_project/`, `docs/`, `changelog/`, `benchmarks/`, `examples/`, root `*.md`, `LICENSE`, and the root build and config files `Directory.Build.props`, `.editorconfig`, `.globalconfig`, `BannedSymbols.txt`, `*.slnx`, `coverlet.runsettings`, `.gitleaks.toml`, `.gitattributes`, `.gitignore`, `global.json`, `.config/`, `.githooks/`, `.template-version`) | 102 | 18.6k |
 
 Skipped from the line counts (binary): `docfx_project/apple-touch-icon.png` and `docfx_project/favicon.ico` (docs-site icons). Both belong to area 3.
 

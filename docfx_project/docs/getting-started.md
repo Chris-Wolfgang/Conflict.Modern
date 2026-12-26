@@ -11,11 +11,12 @@ This guide will help you quickly get up and running with Wolfgang.Conflict.
 
 ## Installation
 
-There is no NuGet package; Conflict.Modern is a game. Clone the repository and build it:
+There is no NuGet package; Conflict.Modern is a game. The game code is on the `develop` branch, so clone the repository, check out `develop` and build it:
 
 ```bash
 git clone https://github.com/Chris-Wolfgang/Conflict.Modern.git
 cd Conflict.Modern
+git checkout develop
 dotnet build --configuration Release
 ```
 

@@ -32,11 +32,22 @@ public static class CombatResolver
     /// Compute the final to-hit percentage for an attempt without consuming
     /// RNG. Used by the UI to preview attack odds and by AI heuristics.
     /// </summary>
+    /// <returns>
+    /// The hit chance <see cref="Resolve"/> would use, from <see cref="MinHitChancePercent"/> to
+    /// <see cref="MaxHitChancePercent"/>, or 0 for an attempt it would reject as illegal (no
+    /// weapon or damage table, no line of sight, or out of weapon range).
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="attempt"/> is <see langword="null"/>.</exception>
     public static int EstimateHitChance(CombatAttempt attempt)
     {
         ArgumentNullException.ThrowIfNull(attempt);
 
+        return FindProblem(attempt) is null ? ComputeHitChance(attempt) : 0;
+    }
+
+
+    private static int ComputeHitChance(CombatAttempt attempt)
+    {
         var evasion = 5 * (attempt.DefenderDexterity + attempt.DefenderLuck);
         var cover = attempt.DefenderIsAirborne ? 0 : TerrainCover.CoverFor(attempt.DefenderTerrain);
         var raw = attempt.Weapon.Accuracy - evasion - cover;
@@ -53,16 +64,20 @@ public static class CombatResolver
     /// <returns>Hit chance, roll, hit/miss, damage, and the number of RNG draws consumed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The attempt is structurally illegal (no LOS or out of weapon range).
-    /// Callers should check both before resolving.
+    /// The attempt is illegal (no weapon or damage table, no LOS, or out of weapon range).
+    /// <see cref="EstimateHitChance"/> returns 0 for such an attempt.
     /// </exception>
     public static CombatResult Resolve(CombatAttempt attempt, Random rng)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         ArgumentNullException.ThrowIfNull(rng);
-        ValidateAttempt(attempt);
 
-        var hitChance = EstimateHitChance(attempt);
+        if (FindProblem(attempt) is { } problem)
+        {
+            throw new InvalidOperationException(problem);
+        }
+
+        var hitChance = ComputeHitChance(attempt);
         var roll = rng.Next(1, 101); // [1, 100]
         var didHit = roll <= hitChance;
         var damage = didHit ? ComputeDamage(attempt) : 0;
@@ -85,29 +100,29 @@ public static class CombatResolver
     }
 
 
-    private static void ValidateAttempt(CombatAttempt attempt)
+    /// <summary>Why the attempt cannot be resolved, or <see langword="null"/> if it is legal.</summary>
+    private static string? FindProblem(CombatAttempt attempt)
     {
         if (attempt.Weapon is null)
         {
-            throw new InvalidOperationException("CombatAttempt.Weapon must not be null.");
+            return "CombatAttempt.Weapon must not be null.";
         }
 
         if (attempt.Weapon.DamageByArmor is null)
         {
-            throw new InvalidOperationException("CombatAttempt.Weapon.DamageByArmor must not be null.");
+            return "CombatAttempt.Weapon.DamageByArmor must not be null.";
         }
 
         if (!attempt.HasLineOfSight)
         {
-            throw new InvalidOperationException("Attacker has no line of sight to defender.");
+            return "Attacker has no line of sight to defender.";
         }
 
         if (attempt.Distance < attempt.Weapon.MinRange || attempt.Distance > attempt.Weapon.MaxRange)
         {
-            throw new InvalidOperationException
-            (
-                $"Distance {attempt.Distance} is outside weapon range [{attempt.Weapon.MinRange}, {attempt.Weapon.MaxRange}]."
-            );
+            return $"Distance {attempt.Distance} is outside weapon range [{attempt.Weapon.MinRange}, {attempt.Weapon.MaxRange}].";
         }
+
+        return null;
     }
 }

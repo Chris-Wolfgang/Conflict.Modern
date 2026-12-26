@@ -32,7 +32,9 @@ public static class FactionLoader
     /// <exception cref="ArgumentNullException"><paramref name="json"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
     /// The JSON is malformed, missing required fields, contains duplicate
-    /// IDs, or references a weapon ID not declared in the file.
+    /// IDs, has a value outside its allowed range (for example a terrain
+    /// movement cost below 1 or a negative damage value), or references a
+    /// weapon ID not declared in the file.
     /// </exception>
     public static FactionDefinition Load(string json)
     {
@@ -155,6 +157,12 @@ public static class FactionLoader
 
         if (w.DamageByArmor is null)
             throw new InvalidOperationException($"Weapon '{w.Id}' damageByArmor is required.");
+
+        foreach (var (armorClass, damage) in w.DamageByArmor)
+        {
+            if (damage < 0)
+                throw new InvalidOperationException($"Weapon '{w.Id}' damageByArmor for {armorClass} must be >= 0 (got {damage}).");
+        }
     }
 
 
@@ -176,6 +184,12 @@ public static class FactionLoader
 
         if (u.TerrainMovementCosts is null)
             throw new InvalidOperationException($"Unit '{u.Id}' terrainMovementCosts is required.");
+
+        foreach (var (terrain, cost) in u.TerrainMovementCosts)
+        {
+            if (cost < 1)
+                throw new InvalidOperationException($"Unit '{u.Id}' terrainMovementCosts for {terrain} must be >= 1 (got {cost}).");
+        }
     }
 
 

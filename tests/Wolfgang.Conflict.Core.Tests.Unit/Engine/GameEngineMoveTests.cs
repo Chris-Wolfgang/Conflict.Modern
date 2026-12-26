@@ -334,4 +334,28 @@ public class GameEngineMoveTests
 
         Assert.Contains("no unit type 'no-such-type'", ex.Message);
     }
+
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Moves_across_terrain_with_a_cost_below_one_are_rejected_by_both_the_query_and_Apply(int plainCost)
+    {
+        // The loader rejects such a cost; a definition built in code can still carry one.
+        var unitType = GameEngineTestFixture.InfantryDefinition() with
+        {
+            TerrainMovementCosts = new Dictionary<Terrain, int> { [Terrain.Plain] = plainCost }
+        };
+        var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
+        var state = GameEngineTestFixture.CreateState(blue);
+        var engine = GameEngineTestFixture.CreateEngine(unitType);
+
+        var path = new List<HexCoord>
+        {
+            HexCoord.Origin, new(1, 0), new(2, 0), new(3, 0), new(4, 0)
+        };
+
+        Assert.Throws<InvalidOperationException>(() => engine.GetLegalMoves(state, blue.Id).ToList());
+        Assert.Throws<InvalidOperationException>(() => engine.Apply(state, new MoveCommand(blue.Id, path)));
+    }
 }

@@ -126,7 +126,7 @@ public static class HexPathfinder
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="getNeighbors"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxCost"/> is negative.</exception>
-    /// <exception cref="InvalidOperationException">A returned edge cost is negative.</exception>
+    /// <exception cref="InvalidOperationException">A returned edge cost is less than 1.</exception>
     public static IReadOnlyDictionary<HexCoord, HexPath> FindReachable
     (
         HexCoord start,
@@ -148,11 +148,11 @@ public static class HexPathfinder
 
             foreach (var (next, stepCost) in getNeighbors(current))
             {
-                if (stepCost < 0)
+                if (stepCost < 1)
                 {
                     throw new InvalidOperationException
                     (
-                        $"Negative edge cost from {current} to {next}: {stepCost}."
+                        $"Non-positive edge cost from {current} to {next}: {stepCost}."
                     );
                 }
 

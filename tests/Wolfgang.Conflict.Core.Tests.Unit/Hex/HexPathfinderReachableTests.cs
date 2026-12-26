@@ -64,4 +64,20 @@ public class HexPathfinderReachableTests
             () => HexPathfinder.FindReachable(HexCoord.Origin, UniformNeighbors, maxCost: -1)
         );
     }
+
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void FindReachable_throws_when_a_neighbor_cost_is_below_one(int cost)
+    {
+        // Only the origin has a neighbor: an accepted zero cost would otherwise expand without end.
+        IEnumerable<(HexCoord, int)> BadNeighbors(HexCoord hex) =>
+            hex == HexCoord.Origin ? [(new HexCoord(1, 0), cost)] : [];
+
+        Assert.Throws<InvalidOperationException>
+        (
+            () => HexPathfinder.FindReachable(HexCoord.Origin, BadNeighbors, maxCost: 3)
+        );
+    }
 }

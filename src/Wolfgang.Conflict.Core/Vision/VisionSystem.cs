@@ -11,7 +11,7 @@ namespace Wolfgang.Conflict.Core.Vision;
 /// </summary>
 /// <remarks>
 /// Per-unit visibility is the union of every hex within the unit's sight range
-/// (extended by elevation bonus) that has a clear line of sight from the unit.
+/// (extended by the elevation bonus for a unit on the ground) that has a clear line of sight from the unit.
 /// Faction visibility is the union across all that faction's units (i.e.
 /// shared vision). The shared-vs-per-unit option from <see cref="RulesConfig"/>
 /// is not yet enforced; v1 assumes shared.
@@ -133,7 +133,7 @@ public sealed class VisionSystem
             throw new InvalidOperationException($"Unit origin {origin} is not on the map.");
         }
 
-        var bonus = TerrainVision.ElevationSightBonus(originTile.Terrain);
+        var bonus = unitType.CanFly ? 0 : TerrainVision.ElevationSightBonus(originTile.Terrain);
         var effectiveRange = unitType.SightRange + bonus;
 
         foreach (var hex in state.Map.Coords)

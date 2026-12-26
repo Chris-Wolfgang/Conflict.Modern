@@ -5,7 +5,8 @@ namespace Wolfgang.Conflict.Core.Combat;
 /// <summary>
 /// Per-terrain cover values (in to-hit percentage points subtracted from the
 /// attacker's chance to hit). Open ground gives no cover; woods, urban, and
-/// mountains progressively harder to hit a defender on/in.
+/// mountains progressively harder to hit a defender on/in. Only a defender on the ground
+/// is covered: a flying one gets nothing from the terrain below it.
 /// </summary>
 public static class TerrainCover
 {

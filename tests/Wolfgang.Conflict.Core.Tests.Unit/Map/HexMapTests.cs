@@ -90,4 +90,33 @@ public class HexMapTests
 
         Assert.False(map.Contains(new HexCoord(1, 0)));
     }
+
+
+    [Fact]
+    public void Constructor_names_the_coordinate_when_a_tile_is_null()
+    {
+        var tiles = new Dictionary<HexCoord, Tile>
+        {
+            [HexCoord.Origin] = new(Terrain.Plain),
+            [new HexCoord(1, 0)] = null!
+        };
+
+        var ex = Assert.Throws<ArgumentException>(() => new HexMap(tiles));
+
+        Assert.Equal("tiles", ex.ParamName);
+        Assert.Contains("(1, 0)", ex.Message);
+    }
+
+
+    [Fact]
+    public void TryGetTile_returns_the_tile_for_an_on_map_coordinate()
+    {
+        var tile = new Tile(Terrain.Forest);
+        var map = new HexMap(new Dictionary<HexCoord, Tile> { [HexCoord.Origin] = tile });
+
+        var found = map.TryGetTile(HexCoord.Origin, out var actual);
+
+        Assert.True(found);
+        Assert.Same(tile, actual);
+    }
 }

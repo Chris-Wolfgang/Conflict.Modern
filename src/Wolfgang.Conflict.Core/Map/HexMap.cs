@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Wolfgang.Conflict.Core.Catalog;
 using Wolfgang.Conflict.Core.Hex;
 
@@ -22,10 +23,25 @@ public sealed class HexMap
     /// loaders and procedural generators; tests prefer <see cref="OfRectangle"/>.
     /// </summary>
     /// <param name="tiles">Hex coordinate → tile mapping. The map takes a snapshot.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="tiles"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="tiles"/> contains a <see langword="null"/> tile.</exception>
     public HexMap(IReadOnlyDictionary<HexCoord, Tile> tiles)
     {
         ArgumentNullException.ThrowIfNull(tiles);
-        _tiles = tiles.ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        var snapshot = new Dictionary<HexCoord, Tile>(tiles.Count);
+
+        foreach (var (coord, tile) in tiles)
+        {
+            if (tile is null)
+            {
+                throw new ArgumentException($"The tile at {coord} is null. Leave the coordinate out to make a hole in the map.", nameof(tiles));
+            }
+
+            snapshot.Add(coord, tile);
+        }
+
+        _tiles = snapshot;
     }
 
 
@@ -58,17 +74,8 @@ public sealed class HexMap
     /// Try to fetch the tile at <paramref name="coord"/>; returns <see langword="false"/>
     /// if the hex is off the map.
     /// </summary>
-    public bool TryGetTile(HexCoord coord, out Tile tile)
-    {
-        if (_tiles.TryGetValue(coord, out var found))
-        {
-            tile = found;
-            return true;
-        }
-
-        tile = null!;
-        return false;
-    }
+    public bool TryGetTile(HexCoord coord, [MaybeNullWhen(false)] out Tile tile) =>
+        _tiles.TryGetValue(coord, out tile);
 
 
     /// <summary>

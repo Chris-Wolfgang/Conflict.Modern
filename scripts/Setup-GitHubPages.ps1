@@ -235,15 +235,31 @@ Write-Host "`n📚 Setting up GitHub Pages for: $Repository" -ForegroundColor Cy
 # Configure DocFX files
 Write-Step "Configuring DocFX documentation files..."
 
-# Check if docfx.json has placeholders that need to be replaced
-$docfxJsonPath = "docfx_project/docfx.json"
+# Every DocFX file that can carry placeholders. Both the check below and the replacement
+# use this list, so a placeholder left in any one of them is found and replaced.
+$docfxJsonPath = 'docfx_project/docfx.json'
+$filesToUpdate = @(
+    $docfxJsonPath,
+    'docfx_project/index.md',
+    'docfx_project/api/index.md',
+    'docfx_project/api/README.md',
+    'docfx_project/docs/index.md',
+    'docfx_project/docs/toc.yml',
+    'docfx_project/docs/introduction.md',
+    'docfx_project/docs/getting-started.md'
+)
+
 $needsDocFxConfig = $false
 
 if (Test-Path $docfxJsonPath) {
-    $docfxContent = Get-Content $docfxJsonPath -Raw
-    if ($docfxContent -match '{{[^}]+}}') {
+    $filesWithPlaceholders = @(
+        $filesToUpdate | Where-Object {
+            (Test-Path $_) -and ((Get-Content $_ -Raw) -match '{{[^}]+}}')
+        }
+    )
+    if ($filesWithPlaceholders.Count -gt 0) {
         $needsDocFxConfig = $true
-        Write-Info "DocFX configuration files contain placeholders that need to be replaced"
+        Write-Info "DocFX files with placeholders that need to be replaced: $($filesWithPlaceholders -join ', ')"
     } else {
         Write-Success "DocFX configuration files are already configured"
     }
@@ -327,17 +343,6 @@ if ($needsDocFxConfig) {
         '{{GITHUB_REPO_URL}}' = $githubRepoUrl
         '{{DOCS_URL}}' = $docsUrl
     }
-
-    # Files to update
-    $filesToUpdate = @(
-        'docfx_project/docfx.json',
-        'docfx_project/index.md',
-        'docfx_project/api/index.md',
-        'docfx_project/api/README.md',
-        'docfx_project/docs/toc.yml',
-        'docfx_project/docs/introduction.md',
-        'docfx_project/docs/getting-started.md'
-    )
 
     # Replace placeholders in files
     Write-Host ""

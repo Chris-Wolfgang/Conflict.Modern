@@ -65,4 +65,52 @@ public class HexLineTests
             line
         );
     }
+
+
+    [Fact]
+    public void Draw_visits_the_same_hexes_in_reverse_when_the_endpoints_are_swapped()
+    {
+        // Runs exactly along hex edges at distance 22, where rounding used to depend on the direction.
+        var southWest = new HexCoord(-9, -9);
+        var northEast = new HexCoord(2, 2);
+
+        Assert.Equal
+        (
+            HexLine.Draw(southWest, northEast),
+            HexLine.Draw(northEast, southWest).Reverse()
+        );
+    }
+
+
+    [Fact]
+    public void Draw_is_symmetric_contiguous_and_keeps_both_endpoints_for_every_pair_in_a_disk()
+    {
+        const int radius = 9;
+        var disk = new List<HexCoord>();
+        for (var q = -radius; q <= radius; q++)
+        {
+            for (var r = Math.Max(-radius, -q - radius); r <= Math.Min(radius, -q + radius); r++)
+            {
+                disk.Add(new HexCoord(q, r));
+            }
+        }
+
+        // Opposite corners of the axial square are further apart than the disk's diameter.
+        disk.Add(new HexCoord(-radius, -radius));
+        disk.Add(new HexCoord(radius, radius));
+
+        foreach (var start in disk)
+        {
+            foreach (var end in disk)
+            {
+                var line = HexLine.Draw(start, end);
+
+                Assert.Equal(start, line[0]);
+                Assert.Equal(end, line[^1]);
+                Assert.Equal(start.DistanceTo(end) + 1, line.Count);
+                Assert.True(line.Zip(line.Skip(1)).All(pair => pair.First.DistanceTo(pair.Second) == 1));
+                Assert.True(line.SequenceEqual(HexLine.Draw(end, start).Reverse()), $"{start} -> {end} differs from its reverse.");
+            }
+        }
+    }
 }

@@ -14,20 +14,32 @@ public static class HexLine
     /// <summary>
     /// Hexes along the straight line from <paramref name="a"/> to <paramref name="b"/>,
     /// inclusive of both endpoints. A single-element list is returned when
-    /// the endpoints are equal.
+    /// the endpoints are equal. Swapping the endpoints returns the same hexes in
+    /// reverse order.
     /// </summary>
     public static IReadOnlyList<HexCoord> Draw(HexCoord a, HexCoord b)
     {
-        var n = a.DistanceTo(b);
+        // Always interpolate from the lesser endpoint. A line along hex edges has samples
+        // exactly between two hexes, and floating-point error would otherwise settle those
+        // ties differently depending on the direction.
+        var isSwapped = (b.Q, b.R).CompareTo((a.Q, a.R)) < 0;
+        var (start, end) = isSwapped ? (b, a) : (a, b);
+
+        var n = start.DistanceTo(end);
         var result = new List<HexCoord>(n + 1);
 
         for (var i = 0; i <= n; i++)
         {
             var t = n == 0 ? 0.0 : (double)i / n;
-            var q = a.Q + (b.Q - a.Q) * t;
-            var r = a.R + (b.R - a.R) * t;
-            var s = a.S + (b.S - a.S) * t;
+            var q = start.Q + (end.Q - start.Q) * t;
+            var r = start.R + (end.R - start.R) * t;
+            var s = start.S + (end.S - start.S) * t;
             result.Add(CubeRound(q, r, s));
+        }
+
+        if (isSwapped)
+        {
+            result.Reverse();
         }
 
         return result;

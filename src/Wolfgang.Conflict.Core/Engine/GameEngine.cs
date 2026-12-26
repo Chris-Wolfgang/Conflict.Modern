@@ -117,7 +117,10 @@ public sealed class GameEngine
 
     private ApplyResult ApplyMove(GameState state, MoveCommand command)
     {
-        var unit = state.Units[command.UnitId];
+        if (!state.Units.TryGetValue(command.UnitId, out var unit))
+        {
+            throw new InvalidOperationException($"No unit with id {command.UnitId}.");
+        }
 
         if (!CanInitiateMove(state, unit, out var unitType))
         {

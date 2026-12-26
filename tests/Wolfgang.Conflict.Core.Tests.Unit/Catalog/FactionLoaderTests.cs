@@ -294,6 +294,7 @@ public class FactionLoaderTests
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": -1, \"damageByArmor\": {}, \"ammoCapacity\": 1", "accuracy must be")]
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 101, \"damageByArmor\": {}, \"ammoCapacity\": 1", "accuracy must be")]
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"damageByArmor\": {}, \"ammoCapacity\": -1", "ammoCapacity must be >= 0")]
+    [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"damageByArmor\": { \"infantry\": -1 }, \"ammoCapacity\": 1", "damageByArmor for Infantry must be >= 0 (got -1)")]
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"ammoCapacity\": 1", "damageByArmor is required")]
     public void Load_throws_when_a_weapon_field_is_invalid(string weaponFields, string expectedMessage)
     {
@@ -311,6 +312,8 @@ public class FactionLoaderTests
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": -1, \"sightRange\": 2, \"movementPoints\": 3, \"terrainMovementCosts\": {}", "fuelCapacity must be >= 0")]
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": -1, \"movementPoints\": 3, \"terrainMovementCosts\": {}", "sightRange must be >= 0")]
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 0, \"terrainMovementCosts\": {}", "movementPoints must be > 0")]
+    [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3, \"terrainMovementCosts\": { \"plain\": 0 }", "terrainMovementCosts for Plain must be >= 1 (got 0)")]
+    [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3, \"terrainMovementCosts\": { \"plain\": 1, \"hills\": -1 }", "terrainMovementCosts for Hills must be >= 1 (got -1)")]
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3", "terrainMovementCosts is required")]
     public void Load_throws_when_a_unit_field_is_invalid(string unitFields, string expectedMessage)
     {

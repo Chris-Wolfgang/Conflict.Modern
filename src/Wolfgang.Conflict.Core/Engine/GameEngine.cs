@@ -222,6 +222,15 @@ public sealed class GameEngine
             );
         }
 
+        // Same bound as HexPathfinder, so a move the legality query cannot produce is not accepted here.
+        if (stepCost < 1)
+        {
+            throw new InvalidOperationException
+            (
+                $"Unit type {unit.UnitTypeId} has a movement cost below 1 for {tile.Terrain}: {stepCost}."
+            );
+        }
+
         return stepCost;
     }
 

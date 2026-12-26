@@ -70,6 +70,24 @@ internal static class GameEngineTestFixture
 
 
     /// <summary>
+    /// An engine in which <paramref name="unitType"/> is the only unit type of both factions.
+    /// </summary>
+    public static GameEngine CreateEngine(UnitTypeDefinition unitType)
+    {
+        var unitTypes = new Dictionary<string, UnitTypeDefinition> { [unitType.Id] = unitType };
+
+        return new GameEngine
+        (
+            new Dictionary<string, FactionDefinition>
+            {
+                [BlueFactionId] = Faction(BlueFactionId) with { UnitTypes = unitTypes },
+                [RedFactionId] = Faction(RedFactionId) with { UnitTypes = unitTypes }
+            }
+        );
+    }
+
+
+    /// <summary>
     /// 6×6 plain-terrain map, blue side first, optional pre-placed units.
     /// </summary>
     public static GameState CreateState(params GameUnit[] units) => new

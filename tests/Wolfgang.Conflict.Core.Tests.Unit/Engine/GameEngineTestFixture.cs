@@ -17,6 +17,7 @@ internal static class GameEngineTestFixture
     public const string BlueFactionId = "blue";
     public const string RedFactionId = "red";
     public const string InfantryUnitTypeId = "test-infantry";
+    public const string HelicopterUnitTypeId = "test-helicopter";
 
 
     public static UnitTypeDefinition InfantryDefinition() => new
@@ -45,6 +46,21 @@ internal static class GameEngineTestFixture
     );
 
 
+    /// <summary>
+    /// The infantry definition made to fly, with one more hex of sight.
+    /// </summary>
+    public static UnitTypeDefinition HelicopterDefinition() => InfantryDefinition() with
+    {
+        Id = HelicopterUnitTypeId,
+        DisplayName = "Test Helicopter",
+        Archetype = UnitArchetype.Helicopter,
+        SightRange = 3,
+        ArmorClass = ArmorClass.Aircraft,
+        CanCapture = false,
+        CanFly = true
+    };
+
+
     public static FactionDefinition Faction(string id) => new
     (
         Id: id,
@@ -53,7 +69,8 @@ internal static class GameEngineTestFixture
         WeaponSystems: new Dictionary<string, WeaponSystemDefinition>(),
         UnitTypes: new Dictionary<string, UnitTypeDefinition>
         {
-            [InfantryUnitTypeId] = InfantryDefinition()
+            [InfantryUnitTypeId] = InfantryDefinition(),
+            [HelicopterUnitTypeId] = HelicopterDefinition()
         }
     );
 

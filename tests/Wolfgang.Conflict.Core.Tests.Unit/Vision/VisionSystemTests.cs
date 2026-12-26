@@ -352,4 +352,42 @@ public class VisionSystemTests
             );
         }
     }
+
+
+    [Theory]
+    [InlineData(Terrain.Forest)]
+    [InlineData(Terrain.Urban)]
+    [InlineData(Terrain.Mountain)]
+    public void A_flying_unit_sees_past_blocking_terrain_that_stops_a_ground_unit(Terrain blocker)
+    {
+        // Both stand on plain at the origin, with the blocker next to them on the east axis.
+        var map = MapWithTerrainAt(9, 9, (new HexCoord(1, 0), blocker));
+        var infantry = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
+        var helicopter = infantry with { UnitTypeId = GameEngineTestFixture.HelicopterUnitTypeId };
+        var system = CreateSystem();
+
+        var seenByInfantry = system.ComputeVisibility(StateWithMap(map, infantry), GameEngineTestFixture.BlueFactionId);
+        var seenByHelicopter = system.ComputeVisibility(StateWithMap(map, helicopter), GameEngineTestFixture.BlueFactionId);
+
+        // (2,0) is within the sight range of both.
+        Assert.DoesNotContain(new HexCoord(2, 0), seenByInfantry);
+        Assert.Contains(new HexCoord(2, 0), seenByHelicopter);
+        Assert.Contains(new HexCoord(3, 0), seenByHelicopter);
+        Assert.DoesNotContain(new HexCoord(4, 0), seenByHelicopter);
+    }
+
+
+    [Fact]
+    public void ComputeVisibility_extends_sight_by_two_when_a_ground_observer_is_on_a_mountain()
+    {
+        // Infantry SightRange=2, +2 on a mountain → 4.
+        var map = MapWithTerrainAt(9, 9, (new HexCoord(1, 3), Terrain.Mountain));
+        var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, new HexCoord(1, 3));
+        var system = CreateSystem();
+
+        var visible = system.ComputeVisibility(StateWithMap(map, blue), GameEngineTestFixture.BlueFactionId);
+
+        Assert.Contains(new HexCoord(5, 3), visible);
+        Assert.DoesNotContain(new HexCoord(6, 3), visible);
+    }
 }

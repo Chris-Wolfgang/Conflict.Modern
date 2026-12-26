@@ -21,15 +21,18 @@ dotnet build --configuration Release
 
 ## Quick Start
 
-<!-- Add a quick start example. For example: -->
+The game rules are in the `Wolfgang.Conflict.Core` project. This example builds a small map and measures the distance between two of its hexes:
 
 ```csharp
-// Add your quick start code example here
-// This should show the simplest way to use your library
+using Wolfgang.Conflict.Core.Catalog;
+using Wolfgang.Conflict.Core.Hex;
+using Wolfgang.Conflict.Core.Map;
 
-using Wolfgang.Conflict;
+var map = HexMap.OfRectangle(width: 10, height: 8, Terrain.Plain);
+var start = HexCoord.Origin;
+var target = new HexCoord(3, 2);
 
-// Example usage
+Console.WriteLine($"{map.Count} hexes; {start} to {target} is {start.DistanceTo(target)} steps.");
 ```
 
 ## Next Steps

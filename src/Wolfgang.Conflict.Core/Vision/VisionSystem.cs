@@ -6,8 +6,8 @@ using Wolfgang.Conflict.Core.Units;
 namespace Wolfgang.Conflict.Core.Vision;
 
 /// <summary>
-/// Computes what each faction can see. Drives both the strategic fog of war
-/// (UI rendering) and combat eligibility (mutual-LOS counter-attack rule).
+/// Computes what each faction can see, for the host to draw fog of war and to
+/// decide which attacks have a line of sight.
 /// </summary>
 /// <remarks>
 /// Per-unit visibility is the union of every hex within the unit's sight range

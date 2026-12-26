@@ -2,9 +2,9 @@ namespace Wolfgang.Conflict.Core.Combat;
 
 /// <summary>
 /// Pure stateless combat math. One shot in, one <see cref="CombatResult"/>
-/// out. The engine assembles each <see cref="CombatAttempt"/> from current
-/// state, calls this resolver, applies damage, and (if mutual LOS, range,
-/// and ammo permit) repeats with the roles swapped for the counter-attack.
+/// out. <c>GameEngine</c> has no attack command yet, so the caller builds each
+/// <see cref="CombatAttempt"/>, applies the damage, and resolves any
+/// counter-attack as a second attempt with the roles swapped.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -48,12 +48,12 @@ public static class CombatResolver
     /// Roll a single shot and produce its outcome. Consumes one RNG draw.
     /// </summary>
     /// <param name="attempt">The shot inputs.</param>
-    /// <param name="rng">Seeded RNG; the engine threads <c>GameState.RngSeed/Step</c> through this.</param>
+    /// <param name="rng">Random source for the roll. Pass a seeded instance to make the outcome reproducible.</param>
     /// <returns>Hit chance, roll, hit/miss, damage, and the number of RNG draws consumed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
     /// The attempt is structurally illegal (no LOS or out of weapon range).
-    /// The engine should pre-validate; this is defense in depth.
+    /// Callers should check both before resolving.
     /// </exception>
     public static CombatResult Resolve(CombatAttempt attempt, Random rng)
     {

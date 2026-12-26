@@ -2,7 +2,7 @@ namespace Wolfgang.Conflict.Core.Catalog;
 
 /// <summary>
 /// Static definition of a unit type. Runtime instance state (current HP,
-/// fuel, position, ammo counts) lives on a separate <c>Unit</c> record.
+/// fuel, position) lives on a separate <c>Unit</c> record.
 /// </summary>
 /// <param name="Id">
 /// Stable identifier (e.g. <c>"us-m1a2-abrams"</c>) referenced by
@@ -13,16 +13,25 @@ namespace Wolfgang.Conflict.Core.Catalog;
 /// <param name="MaxHp">Hit-point pool when fresh.</param>
 /// <param name="FuelCapacity">
 /// Maximum fuel when fully loaded. <c>0</c> means the unit does not consume fuel
-/// (e.g. infantry).
+/// (e.g. infantry). The engine does not consume or check fuel yet.
 /// </param>
 /// <param name="SightRange">How many hexes the unit can see in clear conditions.</param>
 /// <param name="MovementPoints">Movement points granted at the start of each turn.</param>
 /// <param name="ArmorClass">Armor category presented to incoming weapons.</param>
-/// <param name="Armor">Flat armor bonus contributing to the unit's effective AC.</param>
-/// <param name="Dexterity">Evasion contribution to effective AC.</param>
-/// <param name="Luck">Random contribution to effective AC.</param>
-/// <param name="CanCapture">Whether this unit can capture city/HQ structures.</param>
-/// <param name="CanFly">Whether this unit ignores ground-terrain movement costs and crashes when out of fuel.</param>
+/// <param name="Armor">
+/// Flat damage reduction, subtracted from the damage of every shot that hits this unit.
+/// It does not change the chance of being hit.
+/// </param>
+/// <param name="Dexterity">Evasion. Each point lowers an attacker's hit chance by 5 percentage points.</param>
+/// <param name="Luck">
+/// Lowers an attacker's hit chance by a fixed 5 percentage points per point, the same as
+/// <paramref name="Dexterity"/>. Nothing about it is random.
+/// </param>
+/// <param name="CanCapture">Whether this unit can capture city/HQ structures. The engine has no capture command yet.</param>
+/// <param name="CanFly">
+/// Whether this unit sees over terrain that blocks line of sight. Movement is not affected:
+/// a flying unit still pays, and is limited to, <paramref name="TerrainMovementCosts"/>.
+/// </param>
 /// <param name="WeaponSystemIds">
 /// IDs of weapon systems this unit carries. Each ID must resolve in the same
 /// <see cref="FactionDefinition.WeaponSystems"/> table.

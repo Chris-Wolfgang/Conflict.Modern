@@ -16,8 +16,8 @@ namespace Wolfgang.Conflict.Core.State;
 /// <param name="CurrentSideIndex">Index into <paramref name="SideOrder"/> of the side whose turn it is.</param>
 /// <param name="TurnNumber">1-based round number; increments after every side has played.</param>
 /// <param name="Rules">Match rules selected at setup.</param>
-/// <param name="RngSeed">Initial seed for the deterministic combat RNG.</param>
-/// <param name="RngStep">Number of random draws consumed so far (advances on every RNG call).</param>
+/// <param name="RngSeed">Seed for the combat RNG. Carried for the host; the engine does not draw random numbers yet.</param>
+/// <param name="RngStep">Number of random draws consumed so far. The host advances it; the engine never changes it yet.</param>
 public sealed record GameState
 (
     HexMap Map,

@@ -32,8 +32,8 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 ## 🚀 Quick Start
 
-The game is under active development on the `initial-dev` branch; `main` does not have a playable build yet.
-To try the work in progress, clone the repository, check out `initial-dev`, and follow **Building from Source** below.
+The game is under active development on the `develop` branch; `main` does not have a playable build yet.
+To try the work in progress, clone the repository, check out `develop`, and follow **Building from Source** below.
 
 ---
 

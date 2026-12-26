@@ -192,6 +192,15 @@ public static class FactionLoader
         if (u.MaxHp <= 0)
             throw new InvalidOperationException($"Unit '{u.Id}' maxHp must be > 0 (got {u.MaxHp}).");
 
+        if (u.Armor < 0)
+            throw new InvalidOperationException($"Unit '{u.Id}' armor must be >= 0 (got {u.Armor}).");
+
+        if (u.Dexterity < 0)
+            throw new InvalidOperationException($"Unit '{u.Id}' dexterity must be >= 0 (got {u.Dexterity}).");
+
+        if (u.Luck < 0)
+            throw new InvalidOperationException($"Unit '{u.Id}' luck must be >= 0 (got {u.Luck}).");
+
         if (u.FuelCapacity < 0)
             throw new InvalidOperationException($"Unit '{u.Id}' fuelCapacity must be >= 0 (got {u.FuelCapacity}).");
 

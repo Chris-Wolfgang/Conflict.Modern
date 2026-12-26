@@ -406,4 +406,23 @@ public class GameEngineMoveTests
 
         Assert.Throws<InvalidOperationException>(() => engine.GetLegalMoves(state, blue.Id));
     }
+
+
+    [Fact]
+    public void Apply_throws_when_the_summed_path_cost_exceeds_the_int_range()
+    {
+        var unitType = GameEngineTestFixture.InfantryDefinition() with
+        {
+            TerrainMovementCosts = new Dictionary<Terrain, int> { [Terrain.Plain] = int.MaxValue }
+        };
+        var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
+        var state = GameEngineTestFixture.CreateState(blue);
+        var engine = GameEngineTestFixture.CreateEngine(unitType);
+
+        var move = new MoveCommand(blue.Id, [HexCoord.Origin, new HexCoord(1, 0), new HexCoord(2, 0)]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => engine.Apply(state, move));
+
+        Assert.Contains("Move costs 4294967294", ex.Message);
+    }
 }

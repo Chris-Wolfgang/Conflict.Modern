@@ -196,7 +196,8 @@ public sealed class GameEngine
             );
         }
 
-        var totalCost = 0;
+        // long: the sum of int step costs cannot wrap around and slip under the budget.
+        var totalCost = 0L;
 
         for (var i = 1; i < path.Count; i++)
         {
@@ -211,7 +212,7 @@ public sealed class GameEngine
             );
         }
 
-        return totalCost;
+        return (int)totalCost;
     }
 
 
@@ -290,7 +291,7 @@ public sealed class GameEngine
 
     private bool CanInitiateMove(GameState state, Unit unit, out UnitTypeDefinition unitType)
     {
-        unitType = ResolveUnitType(unit);
+        unitType = UnitTypeResolver.Resolve(_factions, unit);
 
         if (!string.Equals(unit.OwnerFactionId, state.CurrentSideFactionId, StringComparison.Ordinal))
         {
@@ -308,28 +309,6 @@ public sealed class GameEngine
         }
 
         return true;
-    }
-
-
-    private UnitTypeDefinition ResolveUnitType(Unit unit)
-    {
-        if (!_factions.TryGetValue(unit.OwnerFactionId, out var faction))
-        {
-            throw new InvalidOperationException
-            (
-                $"Unit {unit.Id} references unknown faction '{unit.OwnerFactionId}'."
-            );
-        }
-
-        if (!faction.UnitTypes.TryGetValue(unit.UnitTypeId, out var unitType))
-        {
-            throw new InvalidOperationException
-            (
-                $"Faction '{unit.OwnerFactionId}' has no unit type '{unit.UnitTypeId}'."
-            );
-        }
-
-        return unitType;
     }
 
 

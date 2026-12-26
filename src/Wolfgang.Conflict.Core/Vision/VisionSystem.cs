@@ -1,6 +1,7 @@
 using Wolfgang.Conflict.Core.Catalog;
 using Wolfgang.Conflict.Core.Hex;
 using Wolfgang.Conflict.Core.State;
+using Wolfgang.Conflict.Core.Units;
 
 namespace Wolfgang.Conflict.Core.Vision;
 
@@ -33,7 +34,9 @@ public sealed class VisionSystem
     /// Every hex visible to <paramref name="factionId"/> in the given state.
     /// </summary>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException"><paramref name="factionId"/> is not a known faction.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="factionId"/> is not a known faction, or one of its units has an unknown unit type or is off the map.
+    /// </exception>
     public HashSet<HexCoord> ComputeVisibility(GameState state, string factionId)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -51,7 +54,7 @@ public sealed class VisionSystem
 
         foreach (var unit in state.UnitsOfFaction(factionId))
         {
-            var unitType = ResolveUnitType(unit.OwnerFactionId, unit.UnitTypeId);
+            var unitType = UnitTypeResolver.Resolve(_factions, unit);
             AddVisibleHexesFor(state, unit.Position, unitType, visible);
         }
 
@@ -145,27 +148,5 @@ public sealed class VisionSystem
                 visible.Add(hex);
             }
         }
-    }
-
-
-    private UnitTypeDefinition ResolveUnitType(string factionId, string unitTypeId)
-    {
-        if (!_factions.TryGetValue(factionId, out var faction))
-        {
-            throw new InvalidOperationException
-            (
-                $"Unit references unknown faction '{factionId}'."
-            );
-        }
-
-        if (!faction.UnitTypes.TryGetValue(unitTypeId, out var unitType))
-        {
-            throw new InvalidOperationException
-            (
-                $"Faction '{factionId}' has no unit type '{unitTypeId}'."
-            );
-        }
-
-        return unitType;
     }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Wolfgang.Conflict.Core.Catalog;
 
@@ -164,7 +165,7 @@ public class FactionLoaderTests
 
         var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
 
-        Assert.Contains("Id", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("'id'", ex.Message, StringComparison.Ordinal);
     }
 
 
@@ -269,7 +270,7 @@ public class FactionLoaderTests
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 101, \"damageByArmor\": {}, \"ammoCapacity\": 1", "accuracy must be")]
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"damageByArmor\": {}, \"ammoCapacity\": -1", "ammoCapacity must be >= 0")]
     [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"damageByArmor\": { \"infantry\": -1 }, \"ammoCapacity\": 1", "damageByArmor for Infantry must be >= 0 (got -1)")]
-    [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"ammoCapacity\": 1", "damageByArmor is required")]
+    [InlineData("\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"damageByArmor\": null, \"ammoCapacity\": 1", "damageByArmor is required")]
     public void Load_throws_when_a_weapon_field_is_invalid(string weaponFields, string expectedMessage)
     {
         var json = "{ \"id\": \"blue\", \"displayName\": \"Blue\", \"color\": \"#1e88e5\", \"units\": [], "
@@ -288,7 +289,7 @@ public class FactionLoaderTests
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 0, \"terrainMovementCosts\": {}", "movementPoints must be > 0")]
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3, \"terrainMovementCosts\": { \"plain\": 0 }", "terrainMovementCosts for Plain must be >= 1 (got 0)")]
     [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3, \"terrainMovementCosts\": { \"plain\": 1, \"hills\": -1 }", "terrainMovementCosts for Hills must be >= 1 (got -1)")]
-    [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3", "terrainMovementCosts is required")]
+    [InlineData("\"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, \"movementPoints\": 3, \"terrainMovementCosts\": null", "terrainMovementCosts is required")]
     public void Load_throws_when_a_unit_field_is_invalid(string unitFields, string expectedMessage)
     {
         var json = "{ \"id\": \"blue\", \"displayName\": \"Blue\", \"color\": \"#1e88e5\", \"weapons\": [], "
@@ -327,6 +328,106 @@ public class FactionLoaderTests
         var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
 
         Assert.Contains("unit 'us-infantry' weaponSystemIds entry", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    public static TheoryData<string, string> EveryField()
+    {
+        var data = new TheoryData<string, string>();
+        var faction = ParseMinimalFaction();
+
+        foreach (var (name, _) in faction)
+        {
+            data.Add("faction", name);
+        }
+
+        foreach (var (name, _) in FirstOf(faction, "weapons"))
+        {
+            data.Add("weapons", name);
+        }
+
+        foreach (var (name, _) in FirstOf(faction, "units"))
+        {
+            data.Add("units", name);
+        }
+
+        return data;
+    }
+
+
+    private static JsonObject ParseMinimalFaction() => JsonNode.Parse(MinimalFactionJson)!.AsObject();
+
+
+    private static JsonObject FirstOf(JsonObject faction, string listName) => faction[listName]![0]!.AsObject();
+
+
+    private static JsonObject ObjectHolding(JsonObject faction, string owner) =>
+        string.Equals(owner, "faction", StringComparison.Ordinal) ? faction : FirstOf(faction, owner);
+
+
+    [Theory]
+    [MemberData(nameof(EveryField))]
+    public void A_missing_field_is_rejected_by_name(string owner, string field)
+    {
+        var faction = ParseMinimalFaction();
+        Assert.True(ObjectHolding(faction, owner).Remove(field));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(faction.ToJsonString()));
+
+        Assert.Contains($"'{field}'", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [MemberData(nameof(EveryField))]
+    public void A_null_field_is_rejected(string owner, string field)
+    {
+        var faction = ParseMinimalFaction();
+        ObjectHolding(faction, owner)[field] = null;
+
+        Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(faction.ToJsonString()));
+    }
+
+
+    [Theory]
+    [InlineData("weapons", "weapons is required")]
+    [InlineData("units", "units is required")]
+    public void A_null_list_in_the_faction_is_rejected_by_name(string field, string expectedMessage)
+    {
+        var faction = ParseMinimalFaction();
+        faction[field] = null;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(faction.ToJsonString()));
+
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void A_null_weapon_id_list_is_rejected_by_unit_and_name()
+    {
+        var faction = ParseMinimalFaction();
+        FirstOf(faction, "units")["weaponSystemIds"] = null;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(faction.ToJsonString()));
+
+        Assert.Contains("'us-infantry' weaponSystemIds is required", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [InlineData("faction", "colour")]
+    [InlineData("weapons", "acuracy")]
+    [InlineData("units", "sightrange")]
+    public void An_unknown_or_misspelled_field_is_rejected_by_name(string owner, string field)
+    {
+        // Every required field is still there, so only the extra one can be the reason.
+        var faction = ParseMinimalFaction();
+        ObjectHolding(faction, owner)[field] = 4;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(faction.ToJsonString()));
+
+        Assert.Contains($"'{field}'", ex.Message, StringComparison.Ordinal);
     }
 
 

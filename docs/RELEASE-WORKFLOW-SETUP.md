@@ -1,6 +1,8 @@
 # Release Workflow Setup Guide
 
-> **Conflict.Modern:** the game project sets `IsPackable` to `false`, so a release produces no `.nupkg` and `release.yaml` skips the NuGet publish job. The `NUGET_API_KEY` secret below is not needed unless a project here becomes packable.
+> **Conflict.Modern:** releases are docs-only for now: a release runs the tests and publishes the versioned documentation, and nothing playable is attached to it. The game project sets `IsPackable` to `false`, so a release produces no `.nupkg` and `release.yaml` skips the NuGet publish job. The `NUGET_API_KEY` secret below is not needed unless a project here becomes packable.
+>
+> The release tag must match the `<Version>` in `src/Wolfgang.Conflict.Core/Wolfgang.Conflict.Core.csproj` (`v0.1.0` for `0.1.0`), or the `validate-release` job fails.
 
 This guide explains how to configure a repository to use the standard `release.yaml` workflow. The same checklist applies whether you are bootstrapping a new repo from `repo-template` or auditing an existing one.
 
@@ -75,7 +77,7 @@ After completing the setup, test the workflow by creating a GitHub Release:
 
 1. Go to your repository's **Releases** page
 2. Click **"Draft a new release"**
-3. Choose or create a tag (e.g., `v0.0.1-test`)
+3. Choose or create a tag that matches the csproj `<Version>` (e.g., `v0.1.0`)
 4. Add a title and description (optional for a test)
 5. Check **"Set as a pre-release"** for test releases
 6. Click **"Publish release"**

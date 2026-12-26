@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Version>0.1.0</Version>
     <IsPackable>false</IsPackable>
     <RootNamespace>Wolfgang.Conflict.Core</RootNamespace>
     <AssemblyName>Wolfgang.Conflict.Core</AssemblyName>

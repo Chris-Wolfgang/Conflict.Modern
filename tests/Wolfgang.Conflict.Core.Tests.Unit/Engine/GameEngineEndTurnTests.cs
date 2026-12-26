@@ -123,4 +123,16 @@ public class GameEngineEndTurnTests
         Assert.Equal(1, Assert.Single(afterBlue.Events.OfType<TurnEnded>()).NewTurnNumber);
         Assert.Equal(2, Assert.Single(afterRed.Events.OfType<TurnEnded>()).NewTurnNumber);
     }
+
+
+    [Fact]
+    public void GetLegalCommands_throws_at_the_call_when_state_is_null()
+    {
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        Assert.Throws<ArgumentNullException>
+        (
+            () => engine.GetLegalCommands(null!, GameEngineTestFixture.BlueFactionId)
+        );
+    }
 }

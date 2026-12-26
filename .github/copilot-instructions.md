@@ -6,9 +6,9 @@ Conflict.Modern is a turn-based modern warfare game written in C#. It is an appl
 
 - **Target framework**: `net10.0` only
 - **Primary language**: C#
-- **Active development**: the `initial-dev` branch. `main` carries the repository infrastructure (workflows, scripts, docs) and does not have the game code yet.
+- **Active development**: the `develop` branch. `main` carries the repository infrastructure (workflows, scripts, docs) and does not have the game code yet.
 
-## Projects (on `initial-dev`)
+## Projects (on `develop`)
 
 ```
 root/

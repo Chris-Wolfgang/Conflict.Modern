@@ -114,6 +114,8 @@ public static class FactionLoader
 
             foreach (var weaponId in unit.WeaponSystemIds ?? [])
             {
+                RequireNonEmpty(weaponId, $"unit '{unit.Id}' weaponSystemIds entry");
+
                 if (!weapons.ContainsKey(weaponId))
                 {
                     throw new InvalidOperationException

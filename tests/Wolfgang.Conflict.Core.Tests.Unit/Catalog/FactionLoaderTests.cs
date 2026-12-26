@@ -323,4 +323,18 @@ public class FactionLoaderTests
 
         Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
     }
+
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\"us-rifle-m4\", null")]
+    public void Load_names_the_unit_and_field_when_a_weapon_id_is_null_or_empty(string weaponIds)
+    {
+        var json = MinimalFactionJson.Replace("[\"us-rifle-m4\"]", $"[{weaponIds}]", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains("unit 'us-infantry' weaponSystemIds entry", ex.Message, StringComparison.Ordinal);
+    }
 }

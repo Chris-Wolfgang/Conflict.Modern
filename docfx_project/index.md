@@ -9,7 +9,7 @@ Welcome to the Wolfgang.Conflict documentation. This site contains comprehensive
 ## Quick Links
 
 - [Getting Started](docs/getting-started.md) - Learn the basics
-- [API Reference](xref:Wolfgang.Conflict) - Complete API documentation
+- [API Reference](api/index.md) - Complete API documentation
 - [GitHub Repository](https://github.com/Chris-Wolfgang/Conflict.Modern) - View source code
 
 ## About Wolfgang.Conflict
@@ -25,7 +25,7 @@ Conflict.Modern is a game, not a library: there is no NuGet package. Build it fr
 ### 📖 [Documentation](docs/getting-started.md)
 Step-by-step guides and tutorials to help you use Wolfgang.Conflict effectively.
 
-### 📚 [API Reference](xref:Wolfgang.Conflict)
+### 📚 [API Reference](api/index.md)
 Complete API documentation automatically generated from source code XML comments.
 
 ## Additional Resources

@@ -45,6 +45,7 @@ on:
   pull_request:
     branches:
       - main
+      - develop
   # A push to main re-runs the same gates on the merged result and is the only run that
   # uploads the InspectCode SARIF, keeping main's alert set current (#756).
   push:

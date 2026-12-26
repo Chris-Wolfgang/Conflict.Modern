@@ -15,13 +15,28 @@ public static class FactionLoader
     /// JSON serialization options used by <see cref="Load"/> and <see cref="Save"/>.
     /// Exposed so hosts can reuse the same options for related catalog files.
     /// </summary>
-    public static JsonSerializerOptions JsonOptions { get; } = new()
+    /// <remarks>
+    /// The instance is read-only: changing it throws <see cref="InvalidOperationException"/>.
+    /// To use different settings, copy it with <c>new JsonSerializerOptions(FactionLoader.JsonOptions)</c>
+    /// and change the copy.
+    /// </remarks>
+    public static JsonSerializerOptions JsonOptions { get; } = CreateJsonOptions();
+
+
+    private static JsonSerializerOptions CreateJsonOptions()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DictionaryKeyPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
-    };
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DictionaryKeyPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+        };
+
+        options.MakeReadOnly(populateMissingResolver: true);
+
+        return options;
+    }
 
 
     /// <summary>

@@ -340,4 +340,29 @@ public class FactionLoaderTests
 
         Assert.Contains("unit 'us-infantry' weaponSystemIds entry", ex.Message, StringComparison.Ordinal);
     }
+
+
+    [Fact]
+    public void JsonOptions_cannot_be_changed_by_a_host()
+    {
+        Assert.True(FactionLoader.JsonOptions.IsReadOnly);
+        Assert.Throws<InvalidOperationException>
+        (
+            () => FactionLoader.JsonOptions.PropertyNameCaseInsensitive = true
+        );
+    }
+
+
+    [Fact]
+    public void JsonOptions_can_be_copied_and_the_copy_changed()
+    {
+        var copy = new System.Text.Json.JsonSerializerOptions(FactionLoader.JsonOptions)
+        {
+            WriteIndented = false
+        };
+
+        Assert.False(copy.WriteIndented);
+        Assert.True(FactionLoader.JsonOptions.WriteIndented);
+        Assert.Equal(FactionLoader.JsonOptions.Converters, copy.Converters);
+    }
 }

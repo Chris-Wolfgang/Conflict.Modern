@@ -5,9 +5,10 @@ namespace Wolfgang.Conflict.Core.Tests.Unit.Combat;
 /// <summary>
 /// Empirical tests: run the resolver many times against a fixed attempt and
 /// verify the observed hit rate falls within a tight band of the estimated
-/// hit chance. This catches regressions in the underlying RNG distribution
-/// or off-by-one bugs in the &lt;= comparison without locking us to a specific
-/// seed's output.
+/// hit chance. This guards the overall distribution without locking us to a
+/// specific seed's output. An off-by-one in the hit comparison or the roll range
+/// moves the rate by only about one point, inside the band; the exact boundary
+/// tests in <see cref="CombatResolverResolveTests"/> catch those.
 /// </summary>
 public class CombatResolverProbabilityBandTests
 {

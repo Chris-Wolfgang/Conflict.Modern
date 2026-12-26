@@ -155,6 +155,7 @@ public class VisionSystemTests
 
         var visible = system.ComputeVisibility(state, GameEngineTestFixture.BlueFactionId);
 
+        Assert.Equal(19, visible.Count);
         Assert.Contains(new HexCoord(3, 3), visible);
         Assert.Contains(new HexCoord(5, 3), visible); // 2 east
         Assert.DoesNotContain(new HexCoord(6, 3), visible); // 3 east — out of range
@@ -180,10 +181,9 @@ public class VisionSystemTests
     public void ComputeVisibility_blocks_hexes_behind_terrain_blockers()
     {
         // Forest blocks LOS along the east axis.
-        var map = MapWithTerrainAt(9, 9, (new HexCoord(2, 0), Terrain.Forest));
         var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
         // Bump sight range to 3 by putting unit on a hill at origin.
-        map = MapWithTerrainAt(9, 9,
+        var map = MapWithTerrainAt(9, 9,
             (HexCoord.Origin, Terrain.Hills),
             (new HexCoord(2, 0), Terrain.Forest));
         var state = StateWithMap(map, blue);

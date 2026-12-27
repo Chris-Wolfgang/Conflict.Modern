@@ -20,7 +20,10 @@ public class GameEngineMoveTests
 
         var moves = engine.GetLegalMoves(state, blue.Id).ToList();
 
-        Assert.NotEmpty(moves);
+        // Plain costs 1 and infantry has 3 movement points, so every hex up to 3 steps away.
+        var expected = state.Map.Coords.Where(c => HexCoord.Origin.DistanceTo(c) is >= 1 and <= 3);
+        Assert.Equal(InReadingOrder(expected), InReadingOrder(moves.Select(m => m.Path[^1])));
+        Assert.All(moves, m => Assert.InRange(m.Path.Count - 1, 1, 3));
         Assert.All(moves, m => Assert.Equal(blue.Id, m.UnitId));
         Assert.All(moves, m => Assert.Equal(HexCoord.Origin, m.Path[0]));
         Assert.All(moves, m => Assert.NotEqual(HexCoord.Origin, m.Path[^1]));
@@ -298,8 +301,12 @@ public class GameEngineMoveTests
 
         var moves = engine.GetLegalMoves(state, blue.Id).ToList();
 
-        Assert.NotEmpty(moves);
         Assert.DoesNotContain(moves, m => m.Path.Contains(new HexCoord(1, 0)));
+
+        // The way around the water costs 3: enough for the hex behind it, not for the next one.
+        var destinations = moves.Select(m => m.Path[^1]).ToList();
+        Assert.Contains(new HexCoord(2, 0), destinations);
+        Assert.DoesNotContain(new HexCoord(3, 0), destinations);
     }
 
 
@@ -424,5 +431,80 @@ public class GameEngineMoveTests
         var ex = Assert.Throws<InvalidOperationException>(() => engine.Apply(state, move));
 
         Assert.Contains("Move costs 4294967294", ex.Message);
+    }
+
+
+    private static IEnumerable<HexCoord> InReadingOrder(IEnumerable<HexCoord> hexes) =>
+        hexes.OrderBy(h => h.R).ThenBy(h => h.Q);
+
+
+    /// <summary>
+    /// Two blue infantry and a red one on a map with every terrain near them.
+    /// </summary>
+    private static GameState MixedTerrainStateWithBlockers()
+    {
+        var state = GameEngineTestFixture.CreateState
+        (
+            GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, new HexCoord(2, 2)),
+            GameEngineTestFixture.Infantry(2, GameEngineTestFixture.BlueFactionId, new HexCoord(1, 2)),
+            GameEngineTestFixture.Infantry(3, GameEngineTestFixture.RedFactionId, new HexCoord(2, 3))
+        );
+        var tiles = state.Map.Coords.ToDictionary(c => c, _ => new Tile(Terrain.Plain));
+        tiles[new HexCoord(3, 2)] = new Tile(Terrain.Forest);
+        tiles[new HexCoord(2, 1)] = new Tile(Terrain.Hills);
+        tiles[new HexCoord(3, 1)] = new Tile(Terrain.Water);
+        tiles[new HexCoord(1, 3)] = new Tile(Terrain.Urban);
+        tiles[new HexCoord(1, 1)] = new Tile(Terrain.Mountain);
+
+        return state with { Map = new HexMap(tiles) };
+    }
+
+
+    [Fact]
+    public void Every_legal_command_applies_and_a_move_ends_on_its_destination()
+    {
+        var state = MixedTerrainStateWithBlockers();
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        var commands = engine.GetLegalCommands(state, GameEngineTestFixture.BlueFactionId).ToList();
+        var results = commands.Select(c => (Command: c, Result: engine.Apply(state, c))).ToList();
+
+        var moves = results.Where(r => r.Command is MoveCommand).ToList();
+        Assert.Equal([1, 2], moves.Select(r => ((MoveCommand)r.Command).UnitId).Distinct().Order());
+        Assert.Single(commands.OfType<EndTurnCommand>());
+        Assert.All
+        (
+            moves,
+            r =>
+            {
+                var move = (MoveCommand)r.Command;
+                var moved = Assert.Single(r.Result.Events.OfType<UnitMoved>());
+                Assert.Equal(move.Path[^1], r.Result.State.Units[move.UnitId].Position);
+                Assert.InRange(moved.TotalCost, 1, GameEngineTestFixture.InfantryDefinition().MovementPoints);
+            }
+        );
+    }
+
+
+    [Fact]
+    public void Apply_leaves_the_input_state_untouched()
+    {
+        var hasActed = GameEngineTestFixture.Infantry(2, GameEngineTestFixture.BlueFactionId, new HexCoord(3, 3))
+            with { HasMoved = true, HasAttacked = true };
+        var state = GameEngineTestFixture.CreateState
+        (
+            GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin),
+            hasActed
+        );
+        var original = state with { };
+        var originalUnits = state.Units.Values.ToList();
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        engine.Apply(state, new MoveCommand(1, [HexCoord.Origin, new HexCoord(1, 0)]));
+        engine.Apply(state, new EndTurnCommand());
+
+        Assert.Equal(original, state);
+        Assert.Equal([1, 2], state.Units.Keys);
+        Assert.Equal(originalUnits, state.Units.Values);
     }
 }

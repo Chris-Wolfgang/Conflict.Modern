@@ -9,6 +9,15 @@ namespace Wolfgang.Conflict.Core.Catalog;
 /// (Blazor, MAUI, MonoGame, etc.) supply the JSON string from wherever
 /// they host their content (wwwroot, embedded resources, downloaded packs).
 /// </summary>
+/// <remarks>
+/// A faction file is one JSON object with <c>id</c>, <c>displayName</c>, <c>color</c>,
+/// <c>weapons</c> (a list of <see cref="WeaponSystemDefinition"/>) and <c>units</c> (a list of
+/// <see cref="UnitTypeDefinition"/>). Every field of the faction, of each weapon and of each unit
+/// is required, spelled in camel case exactly as the member it fills; there are no defaults, and
+/// a field that is not part of the format is an error. An armor class left out of
+/// <c>damageByArmor</c> or a terrain left out of <c>terrainMovementCosts</c> is allowed and has
+/// the meaning given on those members.
+/// </remarks>
 public static class FactionLoader
 {
     /// <summary>
@@ -16,6 +25,7 @@ public static class FactionLoader
     /// Exposed so hosts can reuse the same options for related catalog files.
     /// </summary>
     /// <remarks>
+    /// A missing constructor parameter and an unknown JSON property are both errors.
     /// The instance is read-only: changing it throws <see cref="InvalidOperationException"/>.
     /// To use different settings, copy it with <c>new JsonSerializerOptions(FactionLoader.JsonOptions)</c>
     /// and change the copy.
@@ -30,6 +40,8 @@ public static class FactionLoader
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             DictionaryKeyPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true,
+            RespectRequiredConstructorParameters = true,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
         };
 
@@ -46,7 +58,8 @@ public static class FactionLoader
     /// <returns>The parsed and validated <see cref="FactionDefinition"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="json"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
-    /// The JSON is malformed, missing required fields, contains duplicate
+    /// The JSON is malformed, is missing a field or has <see langword="null"/> for one, has an
+    /// unknown or misspelled field (the message names the field), contains duplicate
     /// IDs, has a value outside its allowed range (for example a terrain
     /// movement cost below 1 or a negative damage value), or references a
     /// weapon ID not declared in the file.
@@ -108,14 +121,14 @@ public static class FactionLoader
 
         var weapons = ToDictionary
         (
-            dto.Weapons ?? [],
+            dto.Weapons ?? throw new InvalidOperationException("Faction weapons is required."),
             w => w.Id,
             "weapon system"
         );
 
         var units = ToDictionary
         (
-            dto.Units ?? [],
+            dto.Units ?? throw new InvalidOperationException("Faction units is required."),
             u => u.Id,
             "unit type"
         );
@@ -129,7 +142,7 @@ public static class FactionLoader
         {
             ValidateUnit(unit);
 
-            foreach (var weaponId in unit.WeaponSystemIds ?? [])
+            foreach (var weaponId in unit.WeaponSystemIds)
             {
                 RequireNonEmpty(weaponId, $"unit '{unit.Id}' weaponSystemIds entry");
 
@@ -209,6 +222,9 @@ public static class FactionLoader
 
         if (u.MovementPoints <= 0)
             throw new InvalidOperationException($"Unit '{u.Id}' movementPoints must be > 0 (got {u.MovementPoints}).");
+
+        if (u.WeaponSystemIds is null)
+            throw new InvalidOperationException($"Unit '{u.Id}' weaponSystemIds is required.");
 
         if (u.TerrainMovementCosts is null)
             throw new InvalidOperationException($"Unit '{u.Id}' terrainMovementCosts is required.");

@@ -29,8 +29,9 @@ namespace Wolfgang.Conflict.Core.Catalog;
 /// </param>
 /// <param name="CanCapture">Whether this unit can capture city/HQ structures. The engine has no capture command yet.</param>
 /// <param name="CanFly">
-/// Whether this unit sees over terrain that blocks line of sight. Movement is not affected:
-/// a flying unit still pays, and is limited to, <paramref name="TerrainMovementCosts"/>.
+/// Whether this unit flies. A flying unit sees over terrain that blocks line of sight, and gets
+/// neither the high-ground sight bonus nor cover from the terrain below it. Movement is not
+/// affected: a flying unit still pays, and is limited to, <paramref name="TerrainMovementCosts"/>.
 /// </param>
 /// <param name="WeaponSystemIds">
 /// IDs of weapon systems this unit carries. Each ID must resolve in the same

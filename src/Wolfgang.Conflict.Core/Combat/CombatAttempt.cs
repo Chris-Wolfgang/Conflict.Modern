@@ -12,9 +12,13 @@ namespace Wolfgang.Conflict.Core.Combat;
 /// <param name="DefenderArmor">Flat armor value subtracted from damage on a successful hit.</param>
 /// <param name="DefenderDexterity">Defender's evasion contribution to to-hit.</param>
 /// <param name="DefenderLuck">Defender's luck contribution to to-hit.</param>
-/// <param name="DefenderTerrain">Terrain at the defender's hex (provides cover).</param>
+/// <param name="DefenderTerrain">Terrain at the defender's hex (provides cover to a defender on the ground).</param>
 /// <param name="Distance">Hex distance between attacker and defender.</param>
 /// <param name="HasLineOfSight">Whether the attacker has LOS to the defender.</param>
+/// <param name="DefenderIsAirborne">
+/// Whether the defender is flying (<see cref="UnitTypeDefinition.CanFly"/>). A flying defender
+/// gets no cover from <paramref name="DefenderTerrain"/>.
+/// </param>
 public sealed record CombatAttempt
 (
     WeaponSystemDefinition Weapon,
@@ -24,5 +28,6 @@ public sealed record CombatAttempt
     int DefenderLuck,
     Terrain DefenderTerrain,
     int Distance,
-    bool HasLineOfSight
+    bool HasLineOfSight,
+    bool DefenderIsAirborne
 );

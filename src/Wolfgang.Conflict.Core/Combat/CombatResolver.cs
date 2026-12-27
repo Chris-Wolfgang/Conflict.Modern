@@ -9,7 +9,8 @@ namespace Wolfgang.Conflict.Core.Combat;
 /// <remarks>
 /// <para>
 /// To-hit math is D&amp;D-flavored but probability-based, not d20:
-/// <c>HitChance% = clamp(weapon.Accuracy − 5×(defender.Dex + defender.Luck) − terrainCover, 5, 95)</c>.
+/// <c>HitChance% = clamp(weapon.Accuracy − 5×(defender.Dex + defender.Luck) − terrainCover, 5, 95)</c>,
+/// where a flying defender gets no terrain cover.
 /// </para>
 /// <para>
 /// Damage on a hit is <c>max(0, weapon.DamageByArmor[defender.ArmorClass] − defender.Armor)</c>,
@@ -37,7 +38,7 @@ public static class CombatResolver
         ArgumentNullException.ThrowIfNull(attempt);
 
         var evasion = 5 * (attempt.DefenderDexterity + attempt.DefenderLuck);
-        var cover = TerrainCover.CoverFor(attempt.DefenderTerrain);
+        var cover = attempt.DefenderIsAirborne ? 0 : TerrainCover.CoverFor(attempt.DefenderTerrain);
         var raw = attempt.Weapon.Accuracy - evasion - cover;
 
         return Math.Clamp(raw, MinHitChancePercent, MaxHitChancePercent);

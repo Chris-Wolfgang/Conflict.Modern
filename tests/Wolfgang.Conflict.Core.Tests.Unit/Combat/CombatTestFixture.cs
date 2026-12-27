@@ -66,7 +66,8 @@ internal static class CombatTestFixture
         int defenderLuck = 1,
         Terrain defenderTerrain = Terrain.Plain,
         int distance = 1,
-        bool hasLineOfSight = true
+        bool hasLineOfSight = true,
+        bool defenderIsAirborne = false
     ) => new
     (
         Weapon: weapon,
@@ -76,6 +77,7 @@ internal static class CombatTestFixture
         DefenderLuck: defenderLuck,
         DefenderTerrain: defenderTerrain,
         Distance: distance,
-        HasLineOfSight: hasLineOfSight
+        HasLineOfSight: hasLineOfSight,
+        DefenderIsAirborne: defenderIsAirborne
     );
 }

@@ -53,6 +53,31 @@ public class CombatResolverEstimateTests
     }
 
 
+    [Theory]
+    [InlineData(Terrain.Plain)]
+    [InlineData(Terrain.Hills)]
+    [InlineData(Terrain.Forest)]
+    [InlineData(Terrain.Urban)]
+    [InlineData(Terrain.Mountain)]
+    [InlineData(Terrain.Water)]
+    public void An_airborne_defender_gets_no_cover_from_the_terrain_below(Terrain terrain)
+    {
+        // Accuracy 70, Dex 1, Luck 1, no cover → 70 − 10 = 60
+        var attempt = CombatTestFixture.Attempt
+        (
+            CombatTestFixture.SmallArms(),
+            defenderArmorClass: ArmorClass.Aircraft,
+            defenderDexterity: 1,
+            defenderLuck: 1,
+            defenderTerrain: terrain,
+            defenderIsAirborne: true
+        );
+
+        Assert.Equal(60, CombatResolver.EstimateHitChance(attempt));
+        Assert.Equal(60, CombatResolver.Resolve(attempt, new FixedRollRandom(60)).HitChancePercent);
+    }
+
+
     [Fact]
     public void EstimateHitChance_clamps_to_minimum_when_evasion_is_overwhelming()
     {

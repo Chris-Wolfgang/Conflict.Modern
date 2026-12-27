@@ -390,4 +390,24 @@ public class VisionSystemTests
         Assert.Contains(new HexCoord(5, 3), visible);
         Assert.DoesNotContain(new HexCoord(6, 3), visible);
     }
+
+
+    [Theory]
+    [InlineData(Terrain.Hills)]
+    [InlineData(Terrain.Mountain)]
+    public void A_flying_unit_gets_no_sight_bonus_from_the_high_ground_below(Terrain terrain)
+    {
+        // The test helicopter has SightRange=3.
+        var origin = new HexCoord(1, 3);
+        var map = MapWithTerrainAt(9, 9, (origin, terrain));
+        var helicopter = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, origin) with
+        {
+            UnitTypeId = GameEngineTestFixture.HelicopterUnitTypeId
+        };
+        var system = CreateSystem();
+
+        var visible = system.ComputeVisibility(StateWithMap(map, helicopter), GameEngineTestFixture.BlueFactionId);
+
+        Assert.Equal(3, visible.Max(origin.DistanceTo));
+    }
 }

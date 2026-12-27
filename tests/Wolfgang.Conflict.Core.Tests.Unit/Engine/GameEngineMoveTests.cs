@@ -358,4 +358,19 @@ public class GameEngineMoveTests
         Assert.Throws<InvalidOperationException>(() => engine.GetLegalMoves(state, blue.Id).ToList());
         Assert.Throws<InvalidOperationException>(() => engine.Apply(state, new MoveCommand(blue.Id, path)));
     }
+
+
+    [Fact]
+    public void Apply_reports_an_illegal_command_when_the_unit_id_is_unknown()
+    {
+        var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
+        var state = GameEngineTestFixture.CreateState(blue);
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        var move = new MoveCommand(99, [HexCoord.Origin, new HexCoord(1, 0)]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => engine.Apply(state, move));
+
+        Assert.Contains("No unit with id 99", ex.Message);
+    }
 }

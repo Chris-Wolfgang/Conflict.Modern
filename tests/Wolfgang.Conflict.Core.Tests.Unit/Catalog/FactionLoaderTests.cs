@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Wolfgang.Conflict.Core.Catalog;
 
 namespace Wolfgang.Conflict.Core.Tests.Unit.Catalog;
@@ -298,6 +299,20 @@ public class FactionLoaderTests
         var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
 
         Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [InlineData("armor")]
+    [InlineData("dexterity")]
+    [InlineData("luck")]
+    public void A_negative_armor_dexterity_or_luck_is_rejected(string field)
+    {
+        var json = Regex.Replace(MinimalFactionJson, $"\"{field}\": \\d+", $"\"{field}\": -1", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains($"{field} must be >= 0 (got -1)", ex.Message, StringComparison.Ordinal);
     }
 
 

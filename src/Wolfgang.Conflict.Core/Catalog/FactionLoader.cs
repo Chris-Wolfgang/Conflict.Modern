@@ -30,7 +30,7 @@ public static class FactionLoader
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             DictionaryKeyPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true,
-            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
         };
 
         options.MakeReadOnly(populateMissingResolver: true);
@@ -175,6 +175,8 @@ public static class FactionLoader
 
         foreach (var (armorClass, damage) in w.DamageByArmor)
         {
+            RequireDefined(armorClass, $"weapon '{w.Id}' damageByArmor");
+
             if (damage < 0)
                 throw new InvalidOperationException($"Weapon '{w.Id}' damageByArmor for {armorClass} must be >= 0 (got {damage}).");
         }
@@ -184,6 +186,8 @@ public static class FactionLoader
     private static void ValidateUnit(UnitTypeDefinition u)
     {
         RequireNonEmpty(u.DisplayName, $"unit '{u.Id}' displayName");
+        RequireDefined(u.Archetype, $"unit '{u.Id}' archetype");
+        RequireDefined(u.ArmorClass, $"unit '{u.Id}' armorClass");
 
         if (u.MaxHp <= 0)
             throw new InvalidOperationException($"Unit '{u.Id}' maxHp must be > 0 (got {u.MaxHp}).");
@@ -202,6 +206,8 @@ public static class FactionLoader
 
         foreach (var (terrain, cost) in u.TerrainMovementCosts)
         {
+            RequireDefined(terrain, $"unit '{u.Id}' terrainMovementCosts");
+
             if (cost < 1)
                 throw new InvalidOperationException($"Unit '{u.Id}' terrainMovementCosts for {terrain} must be >= 1 (got {cost}).");
         }
@@ -215,6 +221,19 @@ public static class FactionLoader
             throw new InvalidOperationException
             (
                 $"Faction definition is missing required field '{fieldName}'."
+            );
+        }
+    }
+
+
+    private static void RequireDefined<TEnum>(TEnum value, string fieldName)
+        where TEnum : struct, Enum
+    {
+        if (!Enum.IsDefined(value))
+        {
+            throw new InvalidOperationException
+            (
+                $"Faction definition field '{fieldName}' has an undefined {typeof(TEnum).Name} value: {value}."
             );
         }
     }

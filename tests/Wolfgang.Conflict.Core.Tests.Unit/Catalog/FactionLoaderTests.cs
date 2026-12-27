@@ -365,4 +365,39 @@ public class FactionLoaderTests
         Assert.True(FactionLoader.JsonOptions.WriteIndented);
         Assert.Equal(FactionLoader.JsonOptions.Converters, copy.Converters);
     }
+
+
+    [Theory]
+    [InlineData("\"archetype\": \"infantry\"", "\"archetype\": 42")]
+    [InlineData("\"archetype\": \"infantry\"", "\"archetype\": 0")]
+    [InlineData("\"archetype\": \"infantry\"", "\"archetype\": \"42\"")]
+    [InlineData("\"armorClass\": \"infantry\"", "\"armorClass\": 7")]
+    [InlineData("\"armorClass\": \"infantry\"", "\"armorClass\": \"7\"")]
+    [InlineData("\"plain\": 1", "\"9\": 1")]
+    [InlineData("\"plain\": 1", "\"swamp\": 1")]
+    [InlineData("\"lightArmor\": 2", "\"9\": 2")]
+    [InlineData("\"lightArmor\": 2", "\"0\": 2")]
+    public void Load_throws_when_an_enum_value_is_not_one_of_the_defined_names(string validJson, string invalidJson)
+    {
+        var json = MinimalFactionJson.Replace(validJson, invalidJson, StringComparison.Ordinal);
+        Assert.NotEqual(MinimalFactionJson, json);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains("could not be parsed", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [InlineData("\"archetype\": \"infantry\"", "\"archetype\": \"artillery, helicopter\"", "unit 'us-infantry' archetype")]
+    [InlineData("\"plain\": 1", "\"hills, urban\": 1", "unit 'us-infantry' terrainMovementCosts")]
+    public void Load_throws_when_a_list_of_enum_names_combines_to_an_undefined_value(string validJson, string invalidJson, string expectedField)
+    {
+        // The JSON enum converter reads "a, b" as the two values combined, even for an enum without flags.
+        var json = MinimalFactionJson.Replace(validJson, invalidJson, StringComparison.Ordinal);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains($"{expectedField}' has an undefined", ex.Message, StringComparison.Ordinal);
+    }
 }

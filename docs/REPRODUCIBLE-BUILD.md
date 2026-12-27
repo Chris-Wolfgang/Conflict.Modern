@@ -1,6 +1,6 @@
-# Verifying a release of Conflict.Modern
+# Verifying a release of Wolfgang.Conflict.Modern
 
-Anyone can check that a published release of Conflict.Modern was built from the tagged source, without
+Anyone can check that a published release of Wolfgang.Conflict.Modern was built from the tagged source, without
 trusting this repository's CI. This page is for a consumer who has never seen the repository.
 
 > **Status.** `reproducible-build.yaml` and the release's attested `SHA256SUMS.txt` / `BUILD-MANIFEST.txt`

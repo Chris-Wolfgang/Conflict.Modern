@@ -1,6 +1,6 @@
 # Getting Started
 
-This guide will help you quickly get up and running with Wolfgang.Conflict.
+This guide will help you quickly get up and running with Wolfgang.Conflict.Modern.
 
 ## Prerequisites
 
@@ -11,7 +11,7 @@ This guide will help you quickly get up and running with Wolfgang.Conflict.
 
 ## Installation
 
-There is no NuGet package; Conflict.Modern is a game. The game code is on the `develop` branch, so clone the repository, check out `develop` and build it:
+There is no NuGet package; Wolfgang.Conflict.Modern is a game. The game code is on the `develop` branch, so clone the repository, check out `develop` and build it:
 
 ```bash
 git clone https://github.com/Chris-Wolfgang/Conflict.Modern.git
@@ -39,7 +39,7 @@ Console.WriteLine($"{map.Count} hexes; {start} to {target} is {start.DistanceTo(
 ## Next Steps
 
 - Explore the [API Reference](../api/index.md) for detailed documentation
-- Read the [Introduction](introduction.md) to learn more about Wolfgang.Conflict
+- Read the [Introduction](introduction.md) to learn more about Wolfgang.Conflict.Modern
 - Check out example projects in the [GitHub repository](https://github.com/Chris-Wolfgang/Conflict.Modern)
 
 ## Common Issues

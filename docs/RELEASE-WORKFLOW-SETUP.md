@@ -1,6 +1,6 @@
 # Release Workflow Setup Guide
 
-> **Conflict.Modern:** releases are docs-only for now: a release runs the tests and publishes the versioned documentation, and nothing playable is attached to it. The game project sets `IsPackable` to `false`, so a release produces no `.nupkg` and `release.yaml` skips the NuGet publish job. The `NUGET_API_KEY` secret below is not needed unless a project here becomes packable.
+> **Wolfgang.Conflict.Modern:** releases are docs-only for now: a release runs the tests and publishes the versioned documentation, and nothing playable is attached to it. The game project sets `IsPackable` to `false`, so a release produces no `.nupkg` and `release.yaml` skips the NuGet publish job. The `NUGET_API_KEY` secret below is not needed unless a project here becomes packable.
 >
 > The release tag must match the `<Version>` in `src/Wolfgang.Conflict.Core/Wolfgang.Conflict.Core.csproj` (`v0.1.0` for `0.1.0`), or the `validate-release` job fails.
 

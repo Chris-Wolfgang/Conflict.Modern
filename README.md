@@ -1,4 +1,4 @@
-# Wolfgang.Conflict
+# Wolfgang.Conflict.Modern
 
 A turn based modern warfare game
 
@@ -11,7 +11,7 @@ A turn based modern warfare game
 
 ## 📦 Installation
 
-Conflict.Modern is a game, not a library: there is no NuGet package to install. Build it from source (see **Building from Source** below).
+Wolfgang.Conflict.Modern is a game, not a library: there is no NuGet package to install. Build it from source (see **Building from Source** below).
 
 ---
 

@@ -93,4 +93,18 @@ public class BundledFactionFilesTests
             Assert.Equal(isAir, unit.CanFly);
         }
     }
+
+
+    [Theory]
+    [InlineData("blue.json")]
+    [InlineData("red.json")]
+    public async Task Bundled_faction_file_survives_a_save_and_reload(string fileName)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "data", "factions", fileName);
+        var original = FactionLoader.Load(await File.ReadAllTextAsync(path));
+
+        var reloaded = FactionLoader.Load(FactionLoader.Save(original));
+
+        FactionAssert.Equivalent(original, reloaded);
+    }
 }

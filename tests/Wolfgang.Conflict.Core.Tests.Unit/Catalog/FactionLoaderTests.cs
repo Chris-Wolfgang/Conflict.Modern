@@ -228,34 +228,7 @@ public class FactionLoaderTests
         var json = FactionLoader.Save(original);
         var roundTripped = FactionLoader.Load(json);
 
-        Assert.Equal(original.Id, roundTripped.Id);
-        Assert.Equal(original.DisplayName, roundTripped.DisplayName);
-        Assert.Equal(original.Color, roundTripped.Color);
-        Assert.Equal(original.WeaponSystems.Count, roundTripped.WeaponSystems.Count);
-        Assert.Equal(original.UnitTypes.Count, roundTripped.UnitTypes.Count);
-
-        var originalWeapon = original.WeaponSystems["us-rifle-m4"];
-        var roundTrippedWeapon = roundTripped.WeaponSystems["us-rifle-m4"];
-        Assert.Equal(originalWeapon.DisplayName, roundTrippedWeapon.DisplayName);
-        Assert.Equal(originalWeapon.MaxRange, roundTrippedWeapon.MaxRange);
-        Assert.Equal(originalWeapon.Accuracy, roundTrippedWeapon.Accuracy);
-        Assert.Equal(originalWeapon.AmmoCapacity, roundTrippedWeapon.AmmoCapacity);
-        Assert.Equal
-        (
-            originalWeapon.DamageByArmor.OrderBy(kv => kv.Key),
-            roundTrippedWeapon.DamageByArmor.OrderBy(kv => kv.Key)
-        );
-
-        var originalUnit = original.UnitTypes["us-infantry"];
-        var roundTrippedUnit = roundTripped.UnitTypes["us-infantry"];
-        Assert.Equal(originalUnit.Archetype, roundTrippedUnit.Archetype);
-        Assert.Equal(originalUnit.MaxHp, roundTrippedUnit.MaxHp);
-        Assert.Equal(originalUnit.WeaponSystemIds, roundTrippedUnit.WeaponSystemIds);
-        Assert.Equal
-        (
-            originalUnit.TerrainMovementCosts.OrderBy(kv => kv.Key),
-            roundTrippedUnit.TerrainMovementCosts.OrderBy(kv => kv.Key)
-        );
+        FactionAssert.Equivalent(original, roundTripped);
     }
 
 

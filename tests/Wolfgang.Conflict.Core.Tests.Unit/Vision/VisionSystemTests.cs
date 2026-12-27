@@ -323,4 +323,33 @@ public class VisionSystemTests
 
         Assert.Contains("Target hex", ex.Message);
     }
+
+
+    [Fact]
+    public void HasLineOfSight_is_the_same_in_both_directions_on_a_line_along_hex_edges()
+    {
+        var southWest = new HexCoord(-9, -9);
+        var northEast = new HexCoord(2, 2);
+
+        // One of the two hexes the line could pick at its first tie is forest; the rest of the map is a gap.
+        foreach (var blocker in new[] { new HexCoord(-6, -5), new HexCoord(-5, -6) })
+        {
+            var map = new HexMap
+            (
+                new Dictionary<HexCoord, Tile>
+                {
+                    [southWest] = new(Terrain.Plain),
+                    [northEast] = new(Terrain.Plain),
+                    [blocker] = new(Terrain.Forest)
+                }
+            );
+            var state = StateWithMap(map);
+
+            Assert.Equal
+            (
+                VisionSystem.HasLineOfSight(state, southWest, northEast, observerIsAirborne: false),
+                VisionSystem.HasLineOfSight(state, northEast, southWest, observerIsAirborne: false)
+            );
+        }
+    }
 }

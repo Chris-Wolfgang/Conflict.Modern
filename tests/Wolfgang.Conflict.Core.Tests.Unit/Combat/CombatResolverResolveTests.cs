@@ -220,4 +220,73 @@ public class CombatResolverResolveTests
 
         Assert.Contains("DamageByArmor must not be null", ex.Message);
     }
+
+
+    [Theory]
+    [InlineData(55, 55, 55, true)]
+    [InlineData(55, 55, 56, false)]
+    [InlineData(0, 5, 5, true)]
+    [InlineData(0, 5, 6, false)]
+    [InlineData(100, 95, 95, true)]
+    [InlineData(100, 95, 96, false)]
+    public void A_roll_equal_to_the_hit_chance_hits_and_one_above_it_misses
+    (
+        int accuracy,
+        int expectedHitChance,
+        int roll,
+        bool expectedHit
+    )
+    {
+        var attempt = CombatTestFixture.Attempt
+        (
+            CombatTestFixture.SmallArms() with { Accuracy = accuracy },
+            defenderDexterity: 0,
+            defenderLuck: 0
+        );
+
+        var result = CombatResolver.Resolve(attempt, new FixedRollRandom(roll));
+
+        Assert.Equal(expectedHitChance, result.HitChancePercent);
+        Assert.Equal(expectedHit, result.DidHit);
+    }
+
+
+    [Fact]
+    public void Resolve_draws_a_single_roll_between_one_and_one_hundred()
+    {
+        var rng = new FixedRollRandom(50);
+
+        CombatResolver.Resolve(CombatTestFixture.Attempt(CombatTestFixture.SmallArms()), rng);
+
+        // The upper bound of Random.Next is exclusive.
+        Assert.Equal([(1, 101)], rng.RequestedBounds);
+    }
+
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    public void Resolve_accepts_a_distance_equal_to_either_end_of_the_weapon_range(int distance)
+    {
+        // AMRAAM range is [2,6].
+        var attempt = CombatTestFixture.Attempt(CombatTestFixture.AirToAirMissile(), distance: distance);
+
+        var result = CombatResolver.Resolve(attempt, new FixedRollRandom(1));
+
+        Assert.True(result.DidHit);
+    }
+
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    public void Resolve_rejects_a_distance_one_step_outside_the_weapon_range(int distance)
+    {
+        // AMRAAM range is [2,6].
+        var attempt = CombatTestFixture.Attempt(CombatTestFixture.AirToAirMissile(), distance: distance);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => CombatResolver.Resolve(attempt, new FixedRollRandom(1)));
+
+        Assert.Contains("outside weapon range [2, 6]", ex.Message);
+    }
 }

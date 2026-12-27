@@ -400,4 +400,52 @@ public class FactionLoaderTests
 
         Assert.Contains($"{expectedField}' has an undefined", ex.Message, StringComparison.Ordinal);
     }
+
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    public void Load_accepts_weapon_values_at_the_edge_of_their_allowed_range(int accuracy)
+    {
+        var json = "{ \"id\": \"blue\", \"displayName\": \"Blue\", \"color\": \"#1e88e5\", \"units\": [], "
+            + "\"weapons\": [ { \"id\": \"w\", \"displayName\": \"W\", \"minRange\": 0, \"maxRange\": 0, "
+            + $"\"accuracy\": {accuracy}, " + "\"damageByArmor\": { \"infantry\": 0 }, \"ammoCapacity\": 0 } ] }";
+
+        var weapon = FactionLoader.Load(json).WeaponSystems["w"];
+
+        Assert.Equal(0, weapon.MinRange);
+        Assert.Equal(0, weapon.MaxRange);
+        Assert.Equal(accuracy, weapon.Accuracy);
+        Assert.Equal(0, weapon.DamageByArmor[ArmorClass.Infantry]);
+        Assert.Equal(0, weapon.AmmoCapacity);
+    }
+
+
+    [Fact]
+    public void Load_accepts_unit_values_at_the_edge_of_their_allowed_range()
+    {
+        const string json = """
+            {
+              "id": "blue", "displayName": "Blue", "color": "#1e88e5", "weapons": [],
+              "units": [
+                {
+                  "id": "u", "displayName": "U", "archetype": "infantry",
+                  "maxHp": 1, "fuelCapacity": 0, "sightRange": 0, "movementPoints": 1,
+                  "armorClass": "infantry", "armor": 1, "dexterity": 1, "luck": 1,
+                  "canCapture": true, "canFly": false,
+                  "weaponSystemIds": [],
+                  "terrainMovementCosts": { "plain": 1 }
+                }
+              ]
+            }
+            """;
+
+        var unit = FactionLoader.Load(json).UnitTypes["u"];
+
+        Assert.Equal(1, unit.MaxHp);
+        Assert.Equal(0, unit.FuelCapacity);
+        Assert.Equal(0, unit.SightRange);
+        Assert.Equal(1, unit.MovementPoints);
+        Assert.Equal(1, unit.TerrainMovementCosts[Terrain.Plain]);
+    }
 }

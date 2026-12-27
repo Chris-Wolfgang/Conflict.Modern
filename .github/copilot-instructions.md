@@ -2,7 +2,7 @@
 
 ## Repository Summary
 
-Conflict.Modern is a turn-based modern warfare game written in C#. It is an application, not a NuGet library: nothing is packed or published to NuGet.
+Wolfgang.Conflict.Modern is a turn-based modern warfare game written in C#. It is an application, not a NuGet library: nothing is packed or published to NuGet.
 
 - **Target framework**: `net10.0` only
 - **Primary language**: C#

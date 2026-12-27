@@ -2,9 +2,9 @@
 _layout: landing
 ---
 
-# Wolfgang.Conflict Documentation
+# Wolfgang.Conflict.Modern Documentation
 
-Welcome to the Wolfgang.Conflict documentation. This site contains comprehensive guides, API reference, and examples to help you get started.
+Welcome to the Wolfgang.Conflict.Modern documentation. This site contains comprehensive guides, API reference, and examples to help you get started.
 
 ## Quick Links
 
@@ -12,18 +12,18 @@ Welcome to the Wolfgang.Conflict documentation. This site contains comprehensive
 - [API Reference](api/index.md) - Complete API documentation
 - [GitHub Repository](https://github.com/Chris-Wolfgang/Conflict.Modern) - View source code
 
-## About Wolfgang.Conflict
+## About Wolfgang.Conflict.Modern
 
 A turn based modern warfare game
 
 ## Installation
 
-Conflict.Modern is a game, not a library: there is no NuGet package. Build it from source; see the [repository README](https://github.com/Chris-Wolfgang/Conflict.Modern#readme).
+Wolfgang.Conflict.Modern is a game, not a library: there is no NuGet package. Build it from source; see the [repository README](https://github.com/Chris-Wolfgang/Conflict.Modern#readme).
 
 ## Documentation Sections
 
 ### 📖 [Documentation](docs/getting-started.md)
-Step-by-step guides and tutorials to help you use Wolfgang.Conflict effectively.
+Step-by-step guides and tutorials to help you use Wolfgang.Conflict.Modern effectively.
 
 ### 📚 [API Reference](api/index.md)
 Complete API documentation automatically generated from source code XML comments.

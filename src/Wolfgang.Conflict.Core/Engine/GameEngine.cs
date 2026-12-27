@@ -35,8 +35,14 @@ public sealed class GameEngine
     /// <summary>
     /// All legal commands the given faction may submit on its turn —
     /// every legal move for every still-eligible unit, plus an
-    /// <see cref="EndTurnCommand"/>. The faction must be the current side.
+    /// <see cref="EndTurnCommand"/>. Returns nothing if the faction is not the
+    /// current side.
     /// </summary>
+    /// <remarks>
+    /// The arguments are checked at the call. The moves are computed lazily, each time
+    /// the result is enumerated, so a unit that cannot be resolved throws
+    /// <see cref="InvalidOperationException"/> during enumeration.
+    /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
     public IEnumerable<Command> GetLegalCommands(GameState state, string factionId)
     {
@@ -44,9 +50,15 @@ public sealed class GameEngine
 
         if (!string.Equals(state.CurrentSideFactionId, factionId, StringComparison.Ordinal))
         {
-            yield break;
+            return [];
         }
 
+        return EnumerateLegalCommands(state, factionId);
+    }
+
+
+    private IEnumerable<Command> EnumerateLegalCommands(GameState state, string factionId)
+    {
         foreach (var unit in state.UnitsOfFaction(factionId))
         {
             foreach (var move in GetLegalMoves(state, unit.Id))
@@ -64,8 +76,13 @@ public sealed class GameEngine
     /// current state. Returns nothing if the unit cannot move (wrong side,
     /// already moved, surrendered, etc.).
     /// </summary>
+    /// <remarks>
+    /// The arguments are checked at the call. The reachable hexes are computed lazily,
+    /// each time the result is enumerated.
+    /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
     /// <exception cref="KeyNotFoundException">No unit with that id.</exception>
+    /// <exception cref="InvalidOperationException">The unit's faction or unit type is not in the catalogs.</exception>
     public IEnumerable<MoveCommand> GetLegalMoves(GameState state, int unitId)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -74,9 +91,15 @@ public sealed class GameEngine
 
         if (!CanInitiateMove(state, unit, out var unitType))
         {
-            yield break;
+            return [];
         }
 
+        return EnumerateLegalMoves(state, unit, unitType);
+    }
+
+
+    private static IEnumerable<MoveCommand> EnumerateLegalMoves(GameState state, Unit unit, UnitTypeDefinition unitType)
+    {
         var reachable = HexPathfinder.FindReachable
         (
             unit.Position,

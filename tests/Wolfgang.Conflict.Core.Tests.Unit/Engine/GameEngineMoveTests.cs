@@ -373,4 +373,37 @@ public class GameEngineMoveTests
 
         Assert.Contains("No unit with id 99", ex.Message);
     }
+
+
+    [Fact]
+    public void GetLegalMoves_throws_at_the_call_when_state_is_null()
+    {
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        Assert.Throws<ArgumentNullException>(() => engine.GetLegalMoves(null!, 1));
+    }
+
+
+    [Fact]
+    public void GetLegalMoves_throws_at_the_call_when_the_unit_id_is_unknown()
+    {
+        var state = GameEngineTestFixture.CreateState();
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        Assert.Throws<KeyNotFoundException>(() => engine.GetLegalMoves(state, 99));
+    }
+
+
+    [Fact]
+    public void GetLegalMoves_throws_at_the_call_when_the_unit_type_is_unknown()
+    {
+        var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin) with
+        {
+            UnitTypeId = "no-such-type"
+        };
+        var state = GameEngineTestFixture.CreateState(blue);
+        var engine = GameEngineTestFixture.CreateEngine();
+
+        Assert.Throws<InvalidOperationException>(() => engine.GetLegalMoves(state, blue.Id));
+    }
 }

@@ -49,14 +49,16 @@ public class GameEngineEndTurnTests
     {
         var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin)
             with { HasMoved = true, HasAttacked = true };
-        var state = GameEngineTestFixture.CreateState(blue);
+        var red = GameEngineTestFixture.Infantry(2, GameEngineTestFixture.RedFactionId, new HexCoord(3, 3))
+            with { HasMoved = true, HasAttacked = true };
+        var state = GameEngineTestFixture.CreateState(blue, red);
         var engine = GameEngineTestFixture.CreateEngine();
 
         var result = engine.Apply(state, new EndTurnCommand());
 
-        var resetUnit = result.State.Units[blue.Id];
-        Assert.False(resetUnit.HasMoved);
-        Assert.False(resetUnit.HasAttacked);
+        Assert.Equal([blue.Id, red.Id], result.State.Units.Keys.Order());
+        Assert.All(result.State.Units.Values, u => Assert.False(u.HasMoved));
+        Assert.All(result.State.Units.Values, u => Assert.False(u.HasAttacked));
     }
 
 
@@ -101,13 +103,18 @@ public class GameEngineEndTurnTests
     [Fact]
     public void GetLegalCommands_includes_moves_for_each_eligible_unit_of_the_current_side()
     {
-        var blue = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
-        var state = GameEngineTestFixture.CreateState(blue);
+        var blue1 = GameEngineTestFixture.Infantry(1, GameEngineTestFixture.BlueFactionId, HexCoord.Origin);
+        var blue2 = GameEngineTestFixture.Infantry(2, GameEngineTestFixture.BlueFactionId, new HexCoord(3, 3));
+        var alreadyMoved = GameEngineTestFixture.Infantry(3, GameEngineTestFixture.BlueFactionId, new HexCoord(2, 4))
+            with { HasMoved = true };
+        var red = GameEngineTestFixture.Infantry(4, GameEngineTestFixture.RedFactionId, new HexCoord(0, 4));
+        var state = GameEngineTestFixture.CreateState(blue1, blue2, alreadyMoved, red);
         var engine = GameEngineTestFixture.CreateEngine();
 
         var commands = engine.GetLegalCommands(state, GameEngineTestFixture.BlueFactionId).ToList();
 
-        Assert.Contains(commands, c => c is MoveCommand m && m.UnitId == blue.Id);
+        var movableUnitIds = commands.OfType<MoveCommand>().Select(m => m.UnitId).Distinct().Order();
+        Assert.Equal([blue1.Id, blue2.Id], movableUnitIds);
     }
 
 

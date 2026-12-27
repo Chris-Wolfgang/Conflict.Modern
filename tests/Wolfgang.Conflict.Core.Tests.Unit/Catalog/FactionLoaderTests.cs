@@ -421,4 +421,77 @@ public class FactionLoaderTests
         Assert.Equal(1, unit.MovementPoints);
         Assert.Equal(1, unit.TerrainMovementCosts[Terrain.Plain]);
     }
+
+
+    private const string ValidWeaponFields = "\"minRange\": 1, \"maxRange\": 1, \"accuracy\": 50, \"damageByArmor\": {}, \"ammoCapacity\": 1";
+
+    private const string ValidUnitFields = "\"archetype\": \"infantry\", \"maxHp\": 10, \"fuelCapacity\": 0, \"sightRange\": 2, "
+        + "\"movementPoints\": 3, \"armorClass\": \"infantry\", \"armor\": 1, \"dexterity\": 1, \"luck\": 1, "
+        + "\"canCapture\": true, \"canFly\": false, \"weaponSystemIds\": [], \"terrainMovementCosts\": { \"plain\": 1 }";
+
+
+    private static string FactionJson(string weapons, string units) =>
+        "{ \"id\": \"blue\", \"displayName\": \"Blue\", \"color\": \"#1e88e5\", "
+        + $"\"weapons\": [{weapons}], \"units\": [{units}] " + "}";
+
+
+    [Fact]
+    public void Load_throws_when_two_units_share_an_id()
+    {
+        const string unit = "{ \"id\": \"dup\", \"displayName\": \"U\", " + ValidUnitFields + " }";
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(FactionJson("", $"{unit}, {unit}")));
+
+        Assert.Contains("Duplicate unit type id 'dup'", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Fact]
+    public void Load_throws_when_units_contains_a_null_entry()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(FactionJson("", "null")));
+
+        Assert.Contains("null unit type entry", ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [InlineData("\"displayName\": \"W\"", "id")]
+    [InlineData("\"id\": \" \", \"displayName\": \"W\"", "weapon system id")]
+    [InlineData("\"id\": \"w\", \"displayName\": \"\"", "weapon 'w' displayName")]
+    public void Load_throws_when_a_weapon_has_no_id_or_display_name(string nameFields, string expectedMessage)
+    {
+        var json = FactionJson("{ " + nameFields + ", " + ValidWeaponFields + " }", "");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [InlineData("\"displayName\": \"U\"", "id")]
+    [InlineData("\"id\": \" \", \"displayName\": \"U\"", "unit type id")]
+    [InlineData("\"id\": \"u\", \"displayName\": \"\"", "unit 'u' displayName")]
+    public void Load_throws_when_a_unit_has_no_id_or_display_name(string nameFields, string expectedMessage)
+    {
+        var json = FactionJson("", "{ " + nameFields + ", " + ValidUnitFields + " }");
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+
+    [Theory]
+    [InlineData("\"displayName\": \"Blue\"", "\"displayName\": \"\"", "'DisplayName'")]
+    [InlineData("\"color\": \"#1e88e5\"", "\"color\": \" \"", "'Color'")]
+    public void Load_throws_when_the_faction_display_name_or_color_is_blank(string validJson, string blankJson, string expectedMessage)
+    {
+        var json = MinimalFactionJson.Replace(validJson, blankJson, StringComparison.Ordinal);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => FactionLoader.Load(json));
+
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
 }

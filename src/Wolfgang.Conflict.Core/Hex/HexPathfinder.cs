@@ -156,12 +156,14 @@ public static class HexPathfinder
                     );
                 }
 
-                var newCost = currentCost + stepCost;
-
-                if (newCost > maxCost)
+                // Compared by subtraction: currentCost + stepCost could wrap around on a very
+                // large step cost and make an unaffordable hex look reachable.
+                if (stepCost > maxCost - currentCost)
                 {
                     continue;
                 }
+
+                var newCost = currentCost + stepCost;
 
                 if (costSoFar.TryGetValue(next, out var existing) && newCost >= existing)
                 {
@@ -177,33 +179,9 @@ public static class HexPathfinder
         var result = new Dictionary<HexCoord, HexPath>(costSoFar.Count);
         foreach (var (hex, cost) in costSoFar)
         {
-            result[hex] = ReconstructFrom(cameFrom, costSoFar, start, hex);
+            result[hex] = Reconstruct(cameFrom, costSoFar, start, hex);
         }
         return result;
-    }
-
-
-    private static HexPath ReconstructFrom
-    (
-        Dictionary<HexCoord, HexCoord> cameFrom,
-        Dictionary<HexCoord, int> costSoFar,
-        HexCoord start,
-        HexCoord goal
-    )
-    {
-        var hexes = new List<HexCoord>();
-        var node = goal;
-
-        while (node != start)
-        {
-            hexes.Add(node);
-            node = cameFrom[node];
-        }
-
-        hexes.Add(start);
-        hexes.Reverse();
-
-        return new HexPath(hexes, costSoFar[goal]);
     }
 
 

@@ -80,4 +80,27 @@ public class HexPathfinderReachableTests
             () => HexPathfinder.FindReachable(HexCoord.Origin, BadNeighbors, maxCost: 3)
         );
     }
+
+
+    [Fact]
+    public void FindReachable_excludes_a_hex_whose_cost_would_overflow()
+    {
+        // int.MaxValue as an "impassable" cost, met from a hex that already cost something to reach.
+        var near = new HexCoord(1, 0);
+        var impassable = new HexCoord(2, 0);
+
+        IEnumerable<(HexCoord, int)> Neighbors(HexCoord hex)
+        {
+            if (hex == HexCoord.Origin)
+            {
+                return [(near, 1)];
+            }
+
+            return hex == near ? [(impassable, int.MaxValue)] : [];
+        }
+
+        var reachable = HexPathfinder.FindReachable(HexCoord.Origin, Neighbors, maxCost: 10);
+
+        Assert.Equal([HexCoord.Origin, near], reachable.Keys.OrderBy(h => h.Q));
+    }
 }

@@ -165,6 +165,46 @@ public class CombatResolverEstimateTests
     }
 
 
+    public static TheoryData<string, CombatAttempt> ShotsResolveRejects()
+    {
+        // AMRAAM range is [2,6].
+        var legal = CombatTestFixture.Attempt(CombatTestFixture.AirToAirMissile(), distance: 4);
+
+        return new TheoryData<string, CombatAttempt>
+        {
+            { "too close", legal with { Distance = 1 } },
+            { "too far", legal with { Distance = 7 } },
+            { "no line of sight", legal with { HasLineOfSight = false } },
+            { "no weapon", legal with { Weapon = null! } },
+            { "no damage table", legal with { Weapon = legal.Weapon with { DamageByArmor = null! } } }
+        };
+    }
+
+
+    [Theory]
+    [MemberData(nameof(ShotsResolveRejects))]
+    public void The_hit_chance_is_zero_for_a_shot_that_Resolve_rejects(string reason, CombatAttempt attempt)
+    {
+        Assert.Throws<InvalidOperationException>(() => CombatResolver.Resolve(attempt, new FixedRollRandom(1)));
+
+        var hitChance = CombatResolver.EstimateHitChance(attempt);
+
+        Assert.True(hitChance == 0, $"Expected 0 for a shot with {reason}, got {hitChance}.");
+    }
+
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    public void The_hit_chance_is_not_zero_at_either_end_of_the_weapon_range(int distance)
+    {
+        // Accuracy 75, Dex 3, Luck 1 → 75 − 20 = 55
+        var attempt = CombatTestFixture.Attempt(CombatTestFixture.AirToAirMissile(), distance: distance);
+
+        Assert.Equal(55, CombatResolver.EstimateHitChance(attempt));
+    }
+
+
     [Fact]
     public void EstimateHitChance_throws_when_attempt_is_null()
     {

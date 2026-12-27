@@ -9,7 +9,7 @@
       "minRange": 1,
       "maxRange": 1,
       "accuracy": 70,
-      "damageByArmor": { "infantry": 8, "lightArmor": 2 },
+      "damageByArmor": { "infantry": 8, "lightArmor": 3, "aircraft": 3 },
       "ammoCapacity": 30
     },
     {
@@ -27,7 +27,7 @@
       "minRange": 1,
       "maxRange": 1,
       "accuracy": 75,
-      "damageByArmor": { "infantry": 7, "lightArmor": 1 },
+      "damageByArmor": { "infantry": 7, "lightArmor": 3, "heavyArmor": 6, "aircraft": 3 },
       "ammoCapacity": 200
     },
     {
@@ -45,7 +45,7 @@
       "minRange": 1,
       "maxRange": 2,
       "accuracy": 70,
-      "damageByArmor": { "infantry": 7, "lightArmor": 4 },
+      "damageByArmor": { "infantry": 7, "lightArmor": 4, "heavyArmor": 7, "aircraft": 4 },
       "ammoCapacity": 100
     },
     {
@@ -63,7 +63,7 @@
       "minRange": 1,
       "maxRange": 2,
       "accuracy": 75,
-      "damageByArmor": { "infantry": 9, "lightArmor": 5 },
+      "damageByArmor": { "infantry": 9, "lightArmor": 5, "heavyArmor": 8, "aircraft": 5 },
       "ammoCapacity": 1200
     },
     {
@@ -83,6 +83,15 @@
       "accuracy": 80,
       "damageByArmor": { "aircraft": 12 },
       "ammoCapacity": 2
+    },
+    {
+      "id": "us-m61a2-20mm",
+      "displayName": "M61A2 Vulcan 20mm Cannon",
+      "minRange": 1,
+      "maxRange": 2,
+      "accuracy": 78,
+      "damageByArmor": { "infantry": 8, "lightArmor": 5, "heavyArmor": 7, "aircraft": 11 },
+      "ammoCapacity": 480
     }
   ],
   "units": [
@@ -134,7 +143,7 @@
       "luck": 1,
       "canCapture": false,
       "canFly": false,
-      "weaponSystemIds": ["us-m109-155mm"],
+      "weaponSystemIds": ["us-m109-155mm", "us-m2-50cal"],
       "terrainMovementCosts": { "plain": 1, "hills": 2, "forest": 3, "urban": 2 }
     },
     {
@@ -185,7 +194,7 @@
       "luck": 2,
       "canCapture": false,
       "canFly": true,
-      "weaponSystemIds": ["us-aim120", "us-aim9"],
+      "weaponSystemIds": ["us-aim120", "us-aim9", "us-m61a2-20mm"],
       "terrainMovementCosts": { "plain": 1, "hills": 1, "forest": 1, "urban": 1, "mountain": 1, "water": 1 }
     }
   ]

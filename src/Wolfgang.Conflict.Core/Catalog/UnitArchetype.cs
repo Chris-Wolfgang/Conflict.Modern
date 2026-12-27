@@ -18,9 +18,9 @@ public enum UnitArchetype
     /// <summary>Light wheeled scout — fast, weak, long sight range.</summary>
     Recon,
 
-    /// <summary>Rotary-wing aircraft — flies, vulnerable to AA.</summary>
+    /// <summary>Rotary-wing aircraft — flies, vulnerable to every gun and to anti-aircraft missiles.</summary>
     Helicopter,
 
-    /// <summary>Fixed-wing fighter — fastest unit, air-to-air primary.</summary>
+    /// <summary>Fixed-wing fighter — fastest unit, air-to-air missiles plus a cannon.</summary>
     Fighter
 }

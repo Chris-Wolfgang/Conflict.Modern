@@ -1,4 +1,6 @@
 using Wolfgang.Conflict.Core.Catalog;
+using Wolfgang.Conflict.Core.Combat;
+using Wolfgang.Conflict.Core.Tests.Unit.Combat;
 
 namespace Wolfgang.Conflict.Core.Tests.Unit.Catalog;
 
@@ -9,9 +11,137 @@ namespace Wolfgang.Conflict.Core.Tests.Unit.Catalog;
 /// </summary>
 public class BundledFactionFilesTests
 {
+    /// <summary>Every rifle and machine gun an infantry unit carries.</summary>
+    private static readonly HashSet<string> InfantryGunIds = new(StringComparer.Ordinal)
+    {
+        "us-small-arms",
+        "ussr-small-arms"
+    };
+
+    /// <summary>Every other gun up to 40 mm.</summary>
+    private static readonly HashSet<string> MountedGunIds = new(StringComparer.Ordinal)
+    {
+        "us-m1a2-coax",
+        "us-m2-50cal",
+        "us-apache-30mm",
+        "us-m61a2-20mm",
+        "ussr-t90-coax",
+        "ussr-kpvt-145",
+        "ussr-nsvt-127",
+        "ussr-mi28-30mm",
+        "ussr-gsh301"
+    };
+
+    /// <summary>Tank main guns, howitzers and missiles.</summary>
+    private static readonly HashSet<string> OtherWeaponIds = new(StringComparer.Ordinal)
+    {
+        "us-m1a2-120mm",
+        "us-m109-155mm",
+        "us-hellfire",
+        "us-aim120",
+        "us-aim9",
+        "ussr-t90-125mm",
+        "ussr-2s19-152mm",
+        "ussr-ataka",
+        "ussr-r77"
+    };
+
+
+    private static async Task<FactionDefinition> LoadBundledAsync(string fileName) =>
+        FactionLoader.Load(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "data", "factions", fileName)));
+
+
+    private static int DamageOnHit(WeaponSystemDefinition weapon, UnitTypeDefinition defender)
+    {
+        var attempt = CombatTestFixture.Attempt
+        (
+            weapon,
+            defenderArmorClass: defender.ArmorClass,
+            defenderArmor: defender.Armor,
+            distance: weapon.MinRange
+        );
+
+        // Roll 1 is at or below the 5% floor, so it always hits.
+        return CombatResolver.Resolve(attempt, new FixedRollRandom(1)).Damage;
+    }
+
+
     [Theory]
-    [InlineData("blue.json",   "blue",   "Blue",  6, 9)]
-    [InlineData("red.json", "red",    "Red",         6, 9)]
+    [InlineData("blue.json")]
+    [InlineData("red.json")]
+    public async Task Every_bundled_weapon_is_classed_as_a_gun_or_as_another_weapon(string fileName)
+    {
+        // A weapon added to a faction file must be added to one of the three sets above,
+        // so the gun rules below cannot skip it unnoticed.
+        var faction = await LoadBundledAsync(fileName);
+        var classified = InfantryGunIds
+            .Concat(MountedGunIds)
+            .Concat(OtherWeaponIds)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Empty(faction.WeaponSystems.Keys.Where(id => !classified.Contains(id)));
+    }
+
+
+    [Theory]
+    [InlineData("blue.json")]
+    [InlineData("red.json")]
+    public async Task Every_bundled_unit_has_a_gun(string fileName)
+    {
+        var faction = await LoadBundledAsync(fileName);
+
+        foreach (var unit in faction.UnitTypes.Values)
+        {
+            var guns = unit.Archetype == UnitArchetype.Infantry ? InfantryGunIds : MountedGunIds;
+
+            Assert.True(unit.WeaponSystemIds.Any(guns.Contains), $"{unit.Id} has no gun.");
+        }
+    }
+
+
+    [Theory]
+    [InlineData("blue.json", "red.json")]
+    [InlineData("red.json", "blue.json")]
+    public async Task Every_mounted_gun_can_hurt_every_enemy_unit(string attackerFile, string defenderFile)
+    {
+        var attacker = await LoadBundledAsync(attackerFile);
+        var defender = await LoadBundledAsync(defenderFile);
+
+        foreach (var gun in attacker.WeaponSystems.Values.Where(w => MountedGunIds.Contains(w.Id)))
+        {
+            foreach (var target in defender.UnitTypes.Values)
+            {
+                Assert.True(DamageOnHit(gun, target) > 0, $"{gun.Id} cannot hurt {target.Id}.");
+            }
+        }
+    }
+
+
+    [Theory]
+    [InlineData("blue.json", "red.json")]
+    [InlineData("red.json", "blue.json")]
+    public async Task Infantry_can_hurt_every_enemy_unit_except_heavy_armor(string attackerFile, string defenderFile)
+    {
+        var attacker = await LoadBundledAsync(attackerFile);
+        var defender = await LoadBundledAsync(defenderFile);
+        var infantry = attacker.UnitTypes.Values.Single(u => u.Archetype == UnitArchetype.Infantry);
+
+        foreach (var target in defender.UnitTypes.Values)
+        {
+            var canHurt = infantry.WeaponSystemIds.Any(id => DamageOnHit(attacker.WeaponSystems[id], target) > 0);
+
+            Assert.True
+            (
+                canHurt == (target.ArmorClass != ArmorClass.HeavyArmor),
+                $"{infantry.Id} against {target.Id} ({target.ArmorClass}): can hurt = {canHurt}."
+            );
+        }
+    }
+
+
+    [Theory]
+    [InlineData("blue.json",   "blue",   "Blue",  6, 10)]
+    [InlineData("red.json", "red",    "Red",         6, 10)]
     public async Task Bundled_faction_file_loads_with_expected_metadata_and_catalog_size
     (
         string fileName,

@@ -3,10 +3,9 @@ using Wolfgang.Conflict.Core.Catalog;
 namespace Wolfgang.Conflict.Core.Combat;
 
 /// <summary>
-/// Inputs to a single shot from one weapon at one defender. The
-/// <c>GameEngine</c> assembles this from the current state and feeds it
-/// to <see cref="CombatResolver.Resolve"/>; the resolver is otherwise
-/// stateless and engine-agnostic.
+/// Inputs to a single shot from one weapon at one defender. The caller
+/// builds this from the current state and passes it to
+/// <see cref="CombatResolver.Resolve"/>, which keeps no state of its own.
 /// </summary>
 /// <param name="Weapon">The weapon system being fired.</param>
 /// <param name="DefenderArmorClass">Defender's armor category — keys the weapon damage table.</param>

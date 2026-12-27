@@ -18,8 +18,8 @@ namespace Wolfgang.Conflict.Core.Combat;
 /// defender's armor class minus the defender's flat armor, floored at zero).
 /// </param>
 /// <param name="RngStepsConsumed">
-/// Number of RNG draws the resolver made — the engine uses this to advance
-/// <c>GameState.RngStep</c>.
+/// Number of RNG draws the resolver made, so the caller can advance
+/// <c>GameState.RngStep</c> by it.
 /// </param>
 public sealed record CombatResult
 (

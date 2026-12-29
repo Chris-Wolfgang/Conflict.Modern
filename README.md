@@ -25,6 +25,7 @@ This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) f
 
 - **GitHub Repository:** [https://github.com/Chris-Wolfgang/Conflict.Modern](https://github.com/Chris-Wolfgang/Conflict.Modern)
 - **API Documentation:** https://chris-wolfgang.github.io/Conflict.Modern/
+- **Game rules decided so far:** [game-rules.md](docs/game-rules.md)
 - **Formatting Guide:** [README-FORMATTING.md](docs/README-FORMATTING.md)
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
